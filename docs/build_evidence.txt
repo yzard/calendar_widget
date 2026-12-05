@@ -1,4 +1,16 @@
-Month and today’s events | December 5, 2026
+Portrait 4-column × 2-row fix | December 5, 2026 | Base 0b33710
+  ./gradlew testDebugUnitTest assembleDebug lintDebug passed. All 26 JVM tests passed.
+  Lint reported no issues. The local APK and the copy installed on calendar_inner matched.
+  APK SHA-256: 16081ed6846302556d48eaeb6c895d0767e534d434fbdbd7636012457690b554
+  Launcher3 recorded span(4,2) on calendar_inner in portrait. At 515.56×265.78 dp,
+  the Small split leaves 235.78 dp for events. The 1160×598 px screenshot shows
+  all 35 December grid cells with lunar text and eight events beside the month.
+  Screenshot: docs/screenshots/inner-2x4-launcher-portrait.png
+  JVM tests also covered all 42 lunar labels in a six-week month at the inner size.
+  The measured cover portrait 4×2 and both portrait 4×4 sizes passed month-only tests.
+  This run used the inner emulator for the new capture. Earlier captures appear below.
+
+Historical v3 verification at 0b33710 | Month and today’s events | December 5, 2026
 
 Build
   Base commit e845e49 on local main. Android SDK 35, JDK 17, Gradle 8.11.1.
@@ -33,7 +45,7 @@ Emulator captures
     docs/screenshots/cover-2x4-launcher.png      docs/screenshots/inner-2x4-launcher.png
   Launcher3 reported landscape options of 620.19×134.86 and 477.33×156.00 dp respectively.
   In portrait, the same spans reported 303.24×291.81 and 515.56×265.78 dp.
-  Both portrait heights exceeded the 250 dp cutoff and the widget correctly showed the month.
+  Both showed only the month under the original 250 dp cutoff.
 
   A separate AppWidgetHost bound the installed provider and reported the v3 design sizes:
     docs/screenshots/cover-2x4.png               236×112 dp   620×294 px   5 events and +3 more

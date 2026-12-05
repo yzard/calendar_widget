@@ -1,6 +1,7 @@
 package info.zhuoyin.calendarwidget
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -44,6 +45,17 @@ class WidgetLayoutTest {
                     250 to 250, 110 to 250)) {
                 assertTrue("$width x $height", SplitLayout.forBounds(width.toFloat(), height.toFloat(), rows) == null)
             }
+        }
+    }
+
+    @Test fun tallLauncherCellsUseTheRoomySplitWhenTheAgendaFits() {
+        for (rows in 5..6) {
+            assertEquals(SplitLayout.SMALL, SplitLayout.forBounds(515.56f, 265.78f, rows))
+            assertEquals(SplitLayout.SMALL, SplitLayout.forBounds(474f, 320f, rows))
+            assertNull(SplitLayout.forBounds(473.99f, 320f, rows))
+            assertNull(SplitLayout.forBounds(303.24f, 291.81f, rows))
+            assertNull(SplitLayout.forBounds(303f, 596f, rows))
+            assertNull(SplitLayout.forBounds(516f, 588f, rows))
         }
     }
 }

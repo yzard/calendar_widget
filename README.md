@@ -61,7 +61,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 5. Tap **Save** to place the 4×4 widget.
 6. Touch and hold the widget until the resize handles appear.
 7. Drag the top or bottom handle inward until the widget spans two rows.
-8. For a 2×2 month, shrink the width to two columns. For a 2×4 split, keep four columns.
+8. For a 2×2 month, shrink the width to two columns. For a 2×4 placement, keep four columns.
 9. Tap outside the widget to finish.
 
 The add screen saves the week start for that widget. Launchers that support widget reconfiguration can reopen this screen. Opening Calendar Widget from the app drawer and tapping **Save** applies the choice to all widgets and sets the default for new ones.
@@ -104,7 +104,9 @@ The offline solar calculation uses NOAA’s fractional-year equations and a 90.8
 
 The launcher determines how much space each cell occupies. The widget uses that space in density-independent pixels (dp) to choose a layout. Android 12 and later support a set of layouts for the sizes a launcher reports. Earlier versions use the portrait and landscape bounds.
 
-The split uses the month layout for a square as tall as the widget. Below 170 dp tall, the split needs at least 109 dp of extra width. From 170 to under 250 dp tall, it needs 154 dp of extra width. At 250 dp tall or above, the month fills the widget. Actual launcher dimensions determine the result even when two launchers assign the same cell count.
+The widget reserves a square as tall as the widget for the month. Below 170 dp tall, the agenda appears when the width exceeds the height by at least 109 dp. At 170 dp tall and above, it needs 154 dp of extra width. These taller splits use the Small layout, with more space for week rows and events as the height grows.
+
+In Launcher3 portrait, four columns and two rows give 515.56×265.78 dp on the inner profile, enough for both panes. The same placement gives 303.24×291.81 dp on the cover profile and shows only the month. [Inner portrait 2×4 screenshot](docs/screenshots/inner-2x4-launcher-portrait.png)
 
 On Android 12 and later, the app uses the launcher’s reported sizes. If the launcher supplies none, eight fallback sizes include a 230×100 dp split. Android 8–11 divides the available pane space 44:56. [Split layout design](docs/design/v3/DESIGN_2X4.md)
 

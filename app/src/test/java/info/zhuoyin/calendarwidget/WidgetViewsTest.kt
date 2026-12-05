@@ -90,6 +90,22 @@ class WidgetViewsTest {
         assertEquals("+3 more", split.findViewById<TextView>(R.id.agenda_more).text.toString())
     }
 
+    @Test fun innerPortraitSplitUsesSmallMonthPaddingAndFitsEightEvents() {
+        val context: Context = RuntimeEnvironment.getApplication()
+        val bounds = reported(SizeF(515.56f, 265.78f))
+        assertVisibleLabels(january, bounds, 6, R.layout.widget_small)
+        val items = List(8) {
+            AgendaItem(CalendarEvent(it.toLong(), "Event $it", 0, 1, true, null), AgendaTime.ALL_DAY)
+        }
+        val widget = WidgetViews(context, 1, january, ZoneId.of("UTC"), WeekStart.SUNDAY, null,
+            lazy { DeviceAgenda.Events(items) }).forOptions(bounds).apply(context, FrameLayout(context))
+        val density = context.resources.displayMetrics.density
+        val month = widget.findViewById<LinearLayout>(R.id.month_pane)
+        assertEquals(265.78f - 2 * 8f, month.layoutParams.width / density, 1f / density)
+        assertEquals(8, widget.findViewById<LinearLayout>(R.id.agenda_rows).childCount)
+        assertEquals(View.GONE, widget.findViewById<TextView>(R.id.agenda_more).visibility)
+    }
+
     @Test @Config(sdk = [30])
     fun legacyWideBoundsUseTheWeightedMonthPane() {
         val options = Bundle().apply {

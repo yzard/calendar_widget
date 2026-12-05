@@ -20,7 +20,7 @@ Font note: the same as v2. Microsoft YaHei stands in for Noto Sans CJK, and bold
 
 ## 1. Principle
 
-**The left pane is the h×h month widget.** Take a split widget that is w×h. Its left pane draws exactly what v2 draws for a month-only widget of **h×h**: the same class (Micro/Tiny/Small), padding, header, weekday row, grid, cell sizes, pill, and lunar text. At 2x4 (250×110), the left pane is pixel for pixel the 2x2 (110×110) calendar, minus its right padding. The only new code is the gutter and the agenda pane. Nothing in the month spec forks.
+The split reserves a square as tall as the widget for the month. It uses the v2 month layout for that square, up to the Small class. At 2x4 (250×110), the left pane is pixel for pixel the 2x2 (110×110) calendar, minus its right padding. Taller splits keep the Small header and lunar labels. The week rows expand with the available height.
 
 ## 2. Geometry
 
@@ -40,7 +40,7 @@ Font note: the same as v2. Microsoft YaHei stands in for Noto Sans CJK, and bold
 
 | | **Micro** split | **Tiny** split (2x4) | **Small** split ("roomy") |
 |---|---|---|---|
-| Month class of h×h | Micro | Tiny | Small |
+| Month-only class of h×h | Micro | Tiny | Small, Medium, or Large |
 | Card padding L/T/R/B | 4/4/4/3 | **5/5/5/4** | 8/8/8/6 |
 | Month pane width `calW` | h − 8 | **h − 10** | h − 16 |
 | Divider `g0` / width / `g2` | 4 / 0.5 / 4.5 | **4 / 0.5 / 4.5** | 6 / 0.5 / 7.5 |
@@ -64,8 +64,7 @@ Worked values (the console table / captions in `preview_2x4.html`):
 Evaluate this for each reported `SizeF` (w, h), before the v2 classifier:
 
 ```
-if h ≥ 250                               → MONTH_ONLY            (4x4 and taller)
-C   = v2 class of (h, h, rows)            // Micro | Tiny | Small (h < 250 never gives Medium)
+C   = min(v2 class of (h, h, rows), Small)
 G   = 9 if C ∈ {Micro, Tiny} else 14
 agW = w − h − G
 split ⇔ agW ≥ 100  (C = Micro/Tiny)      ⇔ w ≥ h + 109
@@ -86,7 +85,9 @@ else                                      → MONTH_ONLY (v2 classifier on w×h)
 | 3x3, 4x3 | 180×180, 250×180 | month (Small) | agW < 0 / 56 |
 | 5x3 | 320×180 | month (Small) | agW 126 < 140 |
 | 6x3 | 390×180 | **roomy split, Small** | agW 196 |
-| 4x4, 5x5, wide 5x4 | h ≥ 250 | month | rule 1 |
+| Launcher3 inner 4x2, portrait | 515.56×265.78 | roomy split, Small | agW 235.78 ≥ 140 |
+| Launcher3 cover 4x2, portrait | 303.24×291.81 | month | agW < 0 |
+| Launcher3 4x4, cover / inner portrait | ≈303×596 / ≈516×588 | month | taller than wide |
 
 The roomy split needs 140 instead of 100. At 5x3 the month pane is 166 dp wide and the agenda would be only 126 dp. The Small text (11.5 dp titles) would then truncate after about 12 characters, and a large month looks better there. Portrait 2x4 (110×250) stays month-only. A stacked month-over-agenda layout is out of scope for v3.
 

@@ -75,8 +75,7 @@ internal class WidgetViews(
 
     private fun render(width: Float, height: Float, forceMicro: Boolean = false): RemoteViews {
         val split = SplitLayout.forBounds(width, height, grid.weeks.size)
-        val size = if (forceMicro) LayoutSize.MICRO else LayoutSize.forBounds(
-            if (split == null) width else height, height, grid.weeks.size)
+        val size = split?.monthSize ?: if (forceMicro) LayoutSize.MICRO else LayoutSize.forBounds(width, height, grid.weeks.size)
         val view = RemoteViews(context.packageName, split?.layout ?: size.layout)
         var monthWidth = width
         if (split != null) {
