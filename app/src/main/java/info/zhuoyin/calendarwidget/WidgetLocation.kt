@@ -25,33 +25,43 @@ internal object WidgetLocation {
         val prefs = MonthWidget.preferences(context)
         // Elapsed time orders fixes across manual clock changes. It resets on reboot.
         val boot = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
-        if (prefs.getInt("fixBoot", -2) == boot && fix.elapsedRealtimeNanos < prefs.getLong("fixElapsed", 0)) {
+        val sameBoot = prefs.getInt("fixBoot", -2) == boot
+        val previousElapsed = prefs.getLong("fixElapsed", 0)
+        if (sameBoot && fix.elapsedRealtimeNanos < previousElapsed) {
             return false
         }
         val latitude = fix.latitude.toBits()
         val longitude = fix.longitude.toBits()
         val changed = !prefs.contains("latitude") || prefs.getLong("latitude", 0) != latitude ||
             prefs.getLong("longitude", 0) != longitude
+        if (!changed && sameBoot && previousElapsed == fix.elapsedRealtimeNanos) {
+            return false
+        }
         prefs.edit().putLong("latitude", latitude).putLong("longitude", longitude)
             .putInt("fixBoot", boot).putLong("fixElapsed", fix.elapsedRealtimeNanos).apply()
         return changed
     }
 
     @SuppressLint("MissingPermission")
-    fun latest(context: Context): Coordinates? {
+    fun refreshLastKnown(context: Context): Boolean {
+        if (!allowed(context)) return false
         val manager = context.getSystemService(LocationManager::class.java)
-        if (allowed(context)) {
-            val newest = manager.allProviders.mapNotNull {
-                try {
-                    manager.getLastKnownLocation(it)
-                } catch (_: SecurityException) {
-                    null // Some providers require precise location.
-                } catch (_: IllegalArgumentException) {
-                    null // Provider disappeared.
-                }
-            }.maxByOrNull { it.elapsedRealtimeNanos }
-            if (newest != null) store(context, newest)
-        }
+        val newest = manager.allProviders.mapNotNull {
+            try {
+                manager.getLastKnownLocation(it)
+            } catch (_: SecurityException) {
+                null // Some providers require precise location.
+            } catch (_: IllegalArgumentException) {
+                null // Provider disappeared.
+            }
+        }.maxByOrNull { it.elapsedRealtimeNanos }
+        return newest != null && store(context, newest)
+    }
+
+    fun hasCached(context: Context) = MonthWidget.preferences(context).contains("latitude")
+
+    fun latest(context: Context): Coordinates? {
+        refreshLastKnown(context)
         val prefs = MonthWidget.preferences(context)
         if (!prefs.contains("latitude")) return null
         return Coordinates(Double.fromBits(prefs.getLong("latitude", 0)), Double.fromBits(prefs.getLong("longitude", 0)))

@@ -1,9 +1,12 @@
 package info.zhuoyin.calendarwidget
 
+import android.Manifest.permission.ACCESS_COARSE_LOCATION
 import android.Manifest.permission.READ_CALENDAR
 import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.content.Intent
+import android.content.SharedPreferences
+import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
@@ -28,6 +31,11 @@ import info.zhuoyin.calendarwidget.core.WidgetLanguage
 import kotlin.math.roundToInt
 
 class SettingsActivity : Activity(), LocationListener {
+    private enum class SettingsPermission(val manifestName: String, val deniedKey: String) {
+        CALENDAR(READ_CALENDAR, "calendarDenied"),
+        LOCATION(ACCESS_COARSE_LOCATION, "locationDenied"),
+    }
+
     private val id by lazy {
         intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
     }
@@ -37,28 +45,39 @@ class SettingsActivity : Activity(), LocationListener {
     private lateinit var options: WidgetOptions
     private lateinit var ui: ContextThemeWrapper
 
+    private var widgetRendered = false
+    private lateinit var grantedPermissions: Set<SettingsPermission>
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setResult(RESULT_CANCELED)
-        language = savedInstanceState?.getString("language")?.let(WidgetLanguage::valueOf) ?: widgetLanguage()
-        options = WidgetOptions.read(this, id)
-        if (savedInstanceState != null) {
-            options = WidgetOptions(WeekStart.valueOf(savedInstanceState.getString("week")!!),
-                savedInstanceState.getBoolean("hideSun"), savedInstanceState.getBoolean("hideLunar"))
+        if (single) {
+            setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id))
         }
-        renderSettings()
-        if (savedInstanceState == null && intent.getBooleanExtra(REQUEST_CALENDAR, false)) requestCalendar()
+        widgetRendered = savedInstanceState?.getBoolean("widgetRendered") == true
+        grantedPermissions = savedInstanceState?.getStringArray("grantedPermissions")
+            ?.map(SettingsPermission::valueOf)?.toSet() ?: currentPermissions()
+        bindSavedSettings()
+        if (savedInstanceState == null && intent.getBooleanExtra(REQUEST_CALENDAR, false) && !DeviceAgenda.allowed(this)) {
+            managePermission(SettingsPermission.CALENDAR)
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        outState.putString("language", language.name)
-        outState.putString("week", options.week.name)
-        outState.putBoolean("hideSun", options.hideSun)
-        outState.putBoolean("hideLunar", options.hideLunar)
+        outState.putBoolean("widgetRendered", widgetRendered)
+        outState.putStringArray("grantedPermissions", grantedPermissions.map { it.name }.toTypedArray())
     }
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
+
+    private fun bindSavedSettings() {
+        val savedLanguage = widgetLanguage()
+        val savedOptions = WidgetOptions.read(this, id)
+        if (::language.isInitialized && language == savedLanguage && options == savedOptions) return
+        language = savedLanguage
+        options = savedOptions
+        renderSettings()
+    }
 
     private fun renderSettings() {
         val scrollY = findViewById<ScrollView?>(R.id.settings_scroll)?.scrollY ?: 0
@@ -77,31 +96,39 @@ class SettingsActivity : Activity(), LocationListener {
         findViewById<TextView>(R.id.scope).setText(if (single) R.string.settings_scope_this else R.string.settings_scope_all)
         dropdown(R.id.language_choice, listOf(R.string.language_en, R.string.language_zh), language.ordinal) {
             language = WidgetLanguage.entries[it]
+            applySetting { putString("widgetLanguage", language.locale.language) }
             renderSettings()
         }
         dropdown(R.id.week_choice, listOf(R.string.sunday, R.string.monday, R.string.saturday), options.week.ordinal) {
             options = options.copy(week = WeekStart.entries[it])
+            applyOption("defaultWeek", "week") { key -> putString(key, options.week.name) }
         }
         findViewById<Switch>(R.id.hide_sun).apply {
-            isChecked = options.hideSun
-            setOnCheckedChangeListener { _, checked -> options = options.copy(hideSun = checked) }
+            isChecked = !options.hideSun
+            setOnCheckedChangeListener { _, checked ->
+                options = options.copy(hideSun = !checked)
+                applyOption("defaultHideSun", "hideSun") { key -> putBoolean(key, !checked) }
+                WidgetLocation.subscribe(this@SettingsActivity)
+            }
         }
         findViewById<Switch>(R.id.hide_lunar).apply {
             isChecked = options.hideLunar
-            setOnCheckedChangeListener { _, checked -> options = options.copy(hideLunar = checked) }
+            setOnCheckedChangeListener { _, checked ->
+                options = options.copy(hideLunar = checked)
+                applyOption("defaultHideLunar", "hideLunar") { key -> putBoolean(key, checked) }
+            }
         }
-        findViewById<Button>(R.id.location_button).setOnClickListener { openPermissions() }
+        findViewById<Button>(R.id.location_button).setOnClickListener { managePermission(SettingsPermission.LOCATION) }
         findViewById<Button>(R.id.allow_calendar).setOnClickListener {
-            if (DeviceAgenda.allowed(this)) openPermissions() else requestCalendar()
+            managePermission(SettingsPermission.CALENDAR)
         }
-        for (id in listOf(R.id.language_choice, R.id.week_choice, R.id.location_button, R.id.allow_calendar)) {
+        for (id in listOf(R.id.language_choice, R.id.week_choice, R.id.allow_calendar)) {
             val control = findViewById<Button>(id)
             (control.parent as View).addOnLayoutChangeListener { _, left, _, right, _, _, _, _, _ ->
                 val cap = (right - left) / 2
                 if (control.maxWidth != cap) control.maxWidth = cap
             }
         }
-        findViewById<Button>(R.id.save).setOnClickListener { save() }
         updateStatus()
     }
 
@@ -128,56 +155,91 @@ class SettingsActivity : Activity(), LocationListener {
                 }
             })
             popup.setOnItemClickListener { _, _, position, _ ->
+                popup.dismiss()
+                if (position == selected) return@setOnItemClickListener
                 selected = position
                 button.setText(labels[position])
-                popup.dismiss()
                 select(position)
             }
             popup.show()
         }
     }
 
-    private fun save() {
-        val existing = MonthWidget.ids(this)
-        val ids = if (single) intArrayOf(id) else existing
-        val prefs = MonthWidget.preferences(this).edit()
-        prefs.putString("widgetLanguage", language.locale.language)
-        if (!single) {
-            prefs.putString("defaultWeek", options.week.name)
-                .putBoolean("defaultHideSun", options.hideSun).putBoolean("defaultHideLunar", options.hideLunar)
+    private fun applyOption(defaultKey: String, widgetKey: String, write: SharedPreferences.Editor.(String) -> Unit) {
+        applySetting { ids ->
+            if (single) {
+                write("$widgetKey.$id")
+            } else {
+                write(defaultKey)
+                // All placed widgets now inherit this option. Keep overrides for other options.
+                ids.forEach { remove("$widgetKey.$it") }
+            }
         }
-        ids.forEach {
-            prefs.putString("week.$it", options.week.name)
-                .putBoolean("hideSun.$it", options.hideSun).putBoolean("hideLunar.$it", options.hideLunar)
+    }
+
+    private fun applySetting(write: SharedPreferences.Editor.(IntArray) -> Unit) {
+        val ids = if (single) intArrayOf(id) else MonthWidget.ids(this)
+        val editor = MonthWidget.preferences(this).edit()
+        editor.write(ids)
+        editor.apply()
+        if (ids.isNotEmpty()) {
+            MonthWidget.update(this, ids)
+            MonthWidget.schedule(this)
+            widgetRendered = true
         }
-        prefs.apply()
-        MonthWidget.update(this, (existing + ids).distinct().toIntArray())
-        if (ids.isNotEmpty()) MonthWidget.schedule(this)
-        WidgetLocation.subscribe(this)
-        setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id))
-        finish()
+    }
+
+    override fun finish() {
+        if (single && intent.action == AppWidgetManager.ACTION_APPWIDGET_CONFIGURE && !widgetRendered) {
+            // A new widget also needs its first view when the user keeps the defaults.
+            MonthWidget.update(this, intArrayOf(id))
+            MonthWidget.schedule(this)
+            widgetRendered = true
+        }
+        super.finish()
     }
 
     private fun openPermissions() {
         startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
     }
 
-    private fun requestCalendar() {
-        if (DeviceAgenda.allowed(this)) return
-        val prefs = MonthWidget.preferences(this)
-        if (prefs.getBoolean("calendarDenied", false) && !shouldShowRequestPermissionRationale(READ_CALENDAR)) {
+    private fun managePermission(permission: SettingsPermission) {
+        val name = permission.manifestName
+        val denied = MonthWidget.preferences(this).getBoolean(permission.deniedKey, false)
+        if (checkSelfPermission(name) == PERMISSION_GRANTED || (denied && !shouldShowRequestPermissionRationale(name))) {
             openPermissions()
         } else {
-            requestPermissions(arrayOf(READ_CALENDAR), CALENDAR_PERMISSION)
+            requestPermissions(arrayOf(name), SETTINGS_PERMISSION)
+        }
+    }
+
+    private fun currentPermissions() = SettingsPermission.entries.filter {
+        checkSelfPermission(it.manifestName) == PERMISSION_GRANTED
+    }.toSet()
+
+    private fun refreshAccessAndLocation() {
+        val current = currentPermissions()
+        val locationChanged = WidgetLocation.refreshLastKnown(this)
+        if (current != grantedPermissions || locationChanged) {
+            grantedPermissions = current
+            MonthWidget.update(this)
         }
     }
 
     override fun onResume() {
         super.onResume()
+        bindSavedSettings()
+        // A user can grant access in App info after denying the runtime request.
+        val prefs = MonthWidget.preferences(this)
+        for (permission in SettingsPermission.entries) {
+            if (prefs.getBoolean(permission.deniedKey, false) && checkSelfPermission(permission.manifestName) == PERMISSION_GRANTED) {
+                prefs.edit().remove(permission.deniedKey).apply()
+            }
+        }
         WidgetLocation.listen(this, this)
         WidgetLocation.subscribe(this)
+        refreshAccessAndLocation()
         updateStatus()
-        MonthWidget.update(this)
     }
 
     override fun onPause() {
@@ -187,11 +249,15 @@ class SettingsActivity : Activity(), LocationListener {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == CALENDAR_PERMISSION && grantResults.isNotEmpty()) {
-            MonthWidget.preferences(this).edit().putBoolean("calendarDenied", !DeviceAgenda.allowed(this)).apply()
+        if (requestCode == SETTINGS_PERMISSION && grantResults.size == 1) {
+            val permission = SettingsPermission.entries.find { it.manifestName == permissions.singleOrNull() }
+            if (permission != null) {
+                MonthWidget.preferences(this).edit()
+                    .putBoolean(permission.deniedKey, grantResults[0] != PERMISSION_GRANTED).apply()
+            }
         }
+        refreshAccessAndLocation()
         updateStatus()
-        MonthWidget.update(this)
     }
 
     override fun onLocationChanged(location: Location) {
@@ -217,9 +283,9 @@ class SettingsActivity : Activity(), LocationListener {
         findViewById<Button>(R.id.location_button).apply {
             setText(R.string.location_button)
             setBackgroundResource(if (granted) R.drawable.settings_tonal else R.drawable.settings_accent)
-            setPadding(dp(16), 0, dp(16), 0)
+            setPadding(dp(12), 0, dp(12), 0)
         }
-        val cached = WidgetLocation.latest(this) != null
+        val cached = WidgetLocation.hasCached(this)
         findViewById<TextView>(R.id.location_status).setText(when {
             cached -> R.string.location_cached
             granted -> R.string.location_searching
@@ -231,6 +297,6 @@ class SettingsActivity : Activity(), LocationListener {
 
     companion object {
         const val REQUEST_CALENDAR = "info.zhuoyin.calendarwidget.REQUEST_CALENDAR"
-        private const val CALENDAR_PERMISSION = 2
+        private const val SETTINGS_PERMISSION = 2
     }
 }

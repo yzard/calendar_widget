@@ -7,15 +7,19 @@ import android.util.SizeF
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.RemoteViews
 import android.widget.TextView
 import info.zhuoyin.calendarwidget.core.AgendaItem
 import info.zhuoyin.calendarwidget.core.AgendaTime
 import info.zhuoyin.calendarwidget.core.CalendarEvent
+import info.zhuoyin.calendarwidget.core.ColorRole
 import info.zhuoyin.calendarwidget.core.Coordinates
+import info.zhuoyin.calendarwidget.core.DayCell
 import info.zhuoyin.calendarwidget.core.LunarTable
 import info.zhuoyin.calendarwidget.core.MonthGrid
 import info.zhuoyin.calendarwidget.core.WidgetLanguage
 import info.zhuoyin.calendarwidget.core.WeekStart
+import java.text.DateFormat
 import java.time.LocalDate
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
@@ -95,15 +99,13 @@ class WidgetViewsTest {
         val headerIds = listOf(R.id.wd0, R.id.wd1, R.id.wd2, R.id.wd3, R.id.wd4, R.id.wd5, R.id.wd6)
         assertEquals("日一二三四五六".map { it.toString() }, headerIds.map { denied.label(it) })
 
-        assertEquals("周六 5日", denied.label(R.id.agenda_date))
-
         val items = List(8) {
             AgendaItem(CalendarEvent(it.toLong(), "", 0, 1, true, null), AgendaTime.ALL_DAY)
         }
         val events = render(DeviceAgenda.Events(items))
         assertEquals("全天", events.label(R.id.event_time))
         assertEquals("（无标题）", events.label(R.id.event_title))
-        assertEquals("还有 3 项", events.label(R.id.agenda_more))
+        assertEquals("还有 1 项", events.label(R.id.agenda_more))
     }
 
     @Test fun splitKeepsTheCompactCalendarAndOnlyAddsCompleteRows() {
@@ -121,9 +123,65 @@ class WidgetViewsTest {
         for (id in listOf(R.id.month_label, R.id.cell_num, R.id.cell_lunar)) {
             assertEquals(square.findViewById<TextView>(id).textSize, split.findViewById<TextView>(id).textSize, 0f)
         }
-        assertEquals("十月廿七", split.findViewById<TextView>(R.id.agenda_lunar).text.toString())
-        assertEquals(5, split.findViewById<LinearLayout>(R.id.agenda_rows).childCount)
-        assertEquals("+3 more", split.findViewById<TextView>(R.id.agenda_more).text.toString())
+        for (id in listOf(R.id.agenda_header, R.id.agenda_date, R.id.agenda_lunar)) {
+            assertEquals(View.GONE, split.findViewById<View>(id).visibility)
+        }
+        assertEquals(7, split.findViewById<LinearLayout>(R.id.agenda_rows).childCount)
+        assertEquals("+1 more", split.findViewById<TextView>(R.id.agenda_more).text.toString())
+    }
+
+    @Test @Config(qualifiers = "mdpi")
+    fun hidingTheAgendaHeaderFitsTwoMoreEventsOrRemovesOverflow() {
+        val context = RuntimeEnvironment.getApplication().localized(WidgetLanguage.ZH)
+        val day = LocalDate.of(2026, 12, 5)
+        val header = DayCell(day, LunarTable.convert(day), ColorRole.TODAY)
+        val binder = AgendaViews(context, DateFormat.getTimeInstance())
+        val items = List(8) {
+            AgendaItem(CalendarEvent(it.toLong(), "Event $it", 0, 1, true, null), AgendaTime.ALL_DAY)
+        }
+        fun render(headerDay: DayCell?, count: Int): View {
+            val view = RemoteViews(context.packageName, R.layout.widget_agenda)
+            binder.bind(view, SplitLayout.TINY, headerDay, 131f, 110f, 5,
+                DeviceAgenda.Events(items.take(count)), WidgetLanguage.ZH, hideLunar = false)
+            return view.apply(context, FrameLayout(context))
+        }
+        val withHeader = render(header, 8)
+        for (id in listOf(R.id.agenda_header, R.id.agenda_date, R.id.agenda_lunar)) {
+            assertEquals(View.VISIBLE, withHeader.findViewById<View>(id).visibility)
+        }
+        assertEquals("周六 5日", withHeader.findViewById<TextView>(R.id.agenda_date).text.toString())
+        assertEquals("十月廿七", withHeader.findViewById<TextView>(R.id.agenda_lunar).text.toString())
+        assertEquals(5, withHeader.findViewById<LinearLayout>(R.id.agenda_rows).childCount)
+        assertEquals("还有 3 项", withHeader.findViewById<TextView>(R.id.agenda_more).text.toString())
+
+        val withoutHeader = render(null, 8)
+        assertEquals(7, withoutHeader.findViewById<LinearLayout>(R.id.agenda_rows).childCount)
+        assertEquals("还有 1 项", withoutHeader.findViewById<TextView>(R.id.agenda_more).text.toString())
+        val exactFit = render(null, 7)
+        assertEquals(7, exactFit.findViewById<LinearLayout>(R.id.agenda_rows).childCount)
+        assertEquals(View.GONE, exactFit.findViewById<View>(R.id.agenda_more).visibility)
+    }
+
+    @Test fun splitCentersEmptyStatesAndOnlyOffersAccessWhenPermissionIsMissing() {
+        val context: Context = RuntimeEnvironment.getApplication()
+        val states = listOf(DeviceAgenda.Events(emptyList()) to R.string.agenda_empty,
+            DeviceAgenda.NoCalendars to R.string.agenda_no_calendars,
+            DeviceAgenda.PermissionNeeded to R.string.agenda_permission)
+        for ((state, label) in states) {
+            val views = WidgetViews(context, 1, january, ZoneId.of("UTC"), WidgetLanguage.EN,
+                WidgetOptions(WeekStart.SUNDAY, false, false), null, lazy { state })
+            val widget = views.forOptions(reported(SizeF(250f, 110f))).apply(context, FrameLayout(context))
+            val empty = widget.findViewById<LinearLayout>(R.id.agenda_empty)
+            assertEquals(View.VISIBLE, empty.visibility)
+            assertEquals(android.view.Gravity.CENTER, empty.gravity)
+            assertEquals(0, empty.paddingTop)
+            assertEquals(0, empty.paddingBottom)
+            assertEquals(context.getString(label), empty.findViewById<TextView>(R.id.agenda_primary).text.toString())
+            assertEquals(if (state == DeviceAgenda.PermissionNeeded) View.VISIBLE else View.GONE,
+                empty.findViewById<View>(R.id.agenda_chip).visibility)
+            assertEquals(0, widget.findViewById<LinearLayout>(R.id.agenda_rows).childCount)
+            assertEquals(View.GONE, widget.findViewById<View>(R.id.agenda_more).visibility)
+        }
     }
 
     @Test fun innerPortraitSplitUsesSmallMonthPaddingAndFitsEightEvents() {

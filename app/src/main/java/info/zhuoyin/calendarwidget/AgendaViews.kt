@@ -16,9 +16,9 @@ import android.widget.RemoteViews
 import info.zhuoyin.calendarwidget.core.AgendaItem
 import info.zhuoyin.calendarwidget.core.AgendaPage
 import info.zhuoyin.calendarwidget.core.AgendaTime
+import info.zhuoyin.calendarwidget.core.DayCell
 import info.zhuoyin.calendarwidget.core.WidgetLanguage
 import java.text.DateFormat
-import java.time.LocalDate
 import java.util.Date
 import kotlin.math.roundToInt
 
@@ -28,22 +28,15 @@ internal class AgendaViews(private val context: Context, private val clock: Date
     private fun RemoteViews.show(id: Int, visible: Boolean) =
         setViewVisibility(id, if (visible) View.VISIBLE else View.GONE)
 
-    fun bind(view: RemoteViews, split: SplitLayout, day: LocalDate, lunar: String, agendaWidth: Float,
+    fun bind(view: RemoteViews, split: SplitLayout, headerDay: DayCell?, agendaWidth: Float,
         height: Float, padTop: Int, agenda: DeviceAgenda, language: WidgetLanguage, hideLunar: Boolean) = with(view) {
-        val dayLabel = language.weekday(day.dayOfWeek)
-        val weekday = if (language == WidgetLanguage.ZH) "周$dayLabel" else dayLabel
-        val date = SpannableString(context.getString(R.string.agenda_date_format, weekday, day.dayOfMonth)).apply {
-            setSpan(ForegroundColorSpan(context.getColor(R.color.cw_today_bg)), 0, weekday.length,
-                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        show(R.id.agenda_header, headerDay != null)
+        show(R.id.agenda_date, headerDay != null)
+        show(R.id.agenda_lunar, headerDay != null && !hideLunar && agendaWidth >= 110)
+        val headerSpace = if (headerDay == null) 0 else {
+            bindHeader(view, split, headerDay, language)
+            px(split.header.toFloat()) + px(split.gap)
         }
-        setTextViewText(R.id.agenda_date, date)
-        textSize(R.id.agenda_date, split.dateText)
-        val header = px(split.header.toFloat())
-        setInt(R.id.agenda_date, "setHeight", header)
-        setViewPadding(R.id.agenda_header, 0, 0, 0, px(split.gap))
-        setTextViewText(R.id.agenda_lunar, lunar)
-        textSize(R.id.agenda_lunar, split.lunarText)
-        show(R.id.agenda_lunar, !hideLunar && agendaWidth >= 110)
         val tap = when (agenda) {
             DeviceAgenda.PermissionNeeded -> Intent(context, SettingsActivity::class.java)
                 .setAction(SettingsActivity.REQUEST_CALENDAR).putExtra(SettingsActivity.REQUEST_CALENDAR, true)
@@ -55,7 +48,7 @@ internal class AgendaViews(private val context: Context, private val clock: Date
         removeAllViews(R.id.agenda_rows)
         val items = (agenda as? DeviceAgenda.Events)?.items.orEmpty()
         show(R.id.agenda_empty, items.isEmpty())
-        val listHeight = px(height) - px(padTop.toFloat()) - px(split.padBottom.toFloat()) - header - px(split.gap)
+        val listHeight = px(height) - px(padTop.toFloat()) - px(split.padBottom.toFloat()) - headerSpace
         val page = AgendaPage.fit(items.size, listHeight, px(split.rowHeight.toFloat()), px(split.moreHeight.toFloat()))
         items.take(page.shown).forEach { addView(R.id.agenda_rows, row(it, split)) }
         show(R.id.agenda_more, page.more > 0)
@@ -65,7 +58,25 @@ internal class AgendaViews(private val context: Context, private val clock: Date
             setInt(R.id.agenda_more, "setHeight", px(split.moreHeight.toFloat()))
             setViewPadding(R.id.agenda_more, px(split.timeInset), 0, 0, 0)
         }
-        if (items.isEmpty()) bindEmpty(view, split, agenda, agendaWidth)
+        if (items.isEmpty()) {
+            setViewPadding(R.id.agenda_empty, 0, 0, 0, if (headerDay == null) 0 else px(split.header / 2f))
+            bindEmpty(view, split, agenda, agendaWidth)
+        }
+    }
+
+    private fun bindHeader(view: RemoteViews, split: SplitLayout, day: DayCell, language: WidgetLanguage) = with(view) {
+        val dayLabel = language.weekday(day.date.dayOfWeek)
+        val weekday = if (language == WidgetLanguage.ZH) "周$dayLabel" else dayLabel
+        val date = SpannableString(context.getString(R.string.agenda_date_format, weekday, day.date.dayOfMonth)).apply {
+            setSpan(ForegroundColorSpan(context.getColor(R.color.cw_today_bg)), 0, weekday.length,
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        setTextViewText(R.id.agenda_date, date)
+        textSize(R.id.agenda_date, split.dateText)
+        setInt(R.id.agenda_date, "setHeight", px(split.header.toFloat()))
+        setViewPadding(R.id.agenda_header, 0, 0, 0, px(split.gap))
+        setTextViewText(R.id.agenda_lunar, day.lunar.fullLabel)
+        textSize(R.id.agenda_lunar, split.lunarText)
     }
 
     private fun bindEmpty(view: RemoteViews, split: SplitLayout, agenda: DeviceAgenda, width: Float) = with(view) {
@@ -88,7 +99,6 @@ internal class AgendaViews(private val context: Context, private val clock: Date
         setTextViewText(R.id.agenda_primary, label(primary))
         setTextColor(R.id.agenda_primary, context.getColor(if (agenda is DeviceAgenda.Events) R.color.cw_lunar else R.color.cw_text))
         textSize(R.id.agenda_primary, split.primaryText)
-        setViewPadding(R.id.agenda_empty, 0, 0, 0, px(split.header / 2f))
         show(R.id.agenda_secondary, hint != null)
         if (hint != null) {
             setTextViewText(R.id.agenda_secondary, label(hint))

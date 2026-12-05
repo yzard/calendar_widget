@@ -279,3 +279,100 @@ Emulator captures
 
   Device screenshots cover Android 15. Android 8–11 launcher and physical Fold testing remain open.
   Both emulators, QEMU, the private ADB server, and the Gradle daemon exited.
+
+R3 settings sun card | December 5, 2026 | Base 88e115a
+
+Location button (English and Chinese)
+  1. Access is off and Android can ask. On the first request, the button opens the runtime dialog for ACCESS_COARSE_LOCATION.
+     It opens the same dialog after a denial if shouldShowRequestPermissionRationale returns true.
+  2. Access is permanently denied. With a saved denial and no rationale, the button opens App info for info.zhuoyin.calendarwidget.
+  3. Access is already granted. The button opens the same App info page so the user can change or revoke access.
+  Both App info routes use the public Settings.ACTION_APPLICATION_DETAILS_SETTINGS intent with the app's package URI.
+
+Android 15 cover emulator
+  calendar_cover ran the debug APK at 945 x 2205 px and 420 dpi (360 dp wide).
+  The first tap showed Android's approximate-location dialog. After one denial, the Chinese Location button showed it again.
+  After the second denial, Android reported USER_FIXED. After an app restart, Location opened App info.
+  On a fresh request, choosing While using the app granted coarse location. The next tap opened App info with Location under Permissions.
+
+  At font scale 1.0, the English and Chinese titles each fit on one line.
+  At 1.3, the English title used two lines and the Chinese title used one. Both controls remained fully visible.
+  All four layouts had a 21 px (8 dp) gap between the button and switch. The location note spanned 777 px (296 dp) below them.
+  The default switch state was on. Its accessibility description matched the title in each language.
+  These measurements and captures cover the emulator. Physical Samsung hardware was not tested in this round.
+
+Screenshots under docs/screenshots/
+  settings-r3-en.png                 English, font scale 1.0
+  settings-r3-zh.png                 Chinese, font scale 1.0
+  settings-r3-en-fs130.png           English, font scale 1.3
+  settings-r3-zh-fs130.png           Chinese, font scale 1.3
+  settings-r3-location-dialog.png    First request for approximate location
+  settings-r3-app-details.png        App info after a foreground location grant
+
+Build and cleanup
+  ./gradlew testDebugUnitTest assembleDebug lintDebug passed. All 36 tests passed, with no skips. Lint reported no issues.
+  SettingsActivity tests cover permission routing, independent calendar denial history, and both switch states after Save.
+  app/build/outputs/apk/debug/app-debug.apk measured 1,082,250 bytes.
+  The build output and installed APK had the same SHA-256 digest.
+    f1e06f539e021d1aa04236ef93d10c48f9cbe2683209cfc24ac0d31498648bda
+  The emulator, QEMU, private ADB server, and Gradle daemon exited. A process scan found none running.
+
+R3-03 immediate settings changes | December 5, 2026 | Combined R3 base 88e115a
+
+Behavior
+  Language, first day of the week, sunrise and sunset, and Hide lunar dates save as soon as the value changes.
+  Settings stays open. The language selection also changes the screen text immediately.
+  From one widget, each change refreshes that widget. From the app, each change refreshes all placed widgets.
+  Language uses the existing shared preference. Other widgets read it on their next refresh.
+  App-wide changes to a week or visibility option also set that option for future widgets.
+  A change to one option preserves each widget's overrides for other options.
+
+Android 15 emulator results
+  The test compared each widget's RemoteViews in dumpsys appwidget before and after each interaction.
+  On calendar_cover, settings for widget 3 refreshed only ID 3 for each of the four controls.
+  On calendar_inner, app settings refreshed both placed widgets (IDs 3 and 21) for each control.
+  Opening settings or selecting the current language or week start kept all widget views and setting values intact.
+  Back and reopen retained the four selections on both emulators.
+  In Launcher3 on calendar_cover, Add opened settings for a new widget. Back accepted the defaults.
+  The launcher displayed the new widget (ID 28) with DECEMBER, the sun times, and SUN as the first weekday.
+
+Settings screenshots at font scale 1.0
+  docs/screenshots/settings-r3-en-autosave.png  English, calendar_cover, 1080 x 2520 px, 420 dpi
+  docs/screenshots/settings-r3-zh-autosave.png  Chinese, calendar_inner, 1968 x 2184 px, 360 dpi
+  Both full-screen captures show the lunar card at the bottom. The Save button is gone.
+
+Build and cleanup
+  ./gradlew testDebugUnitTest assembleDebug lintDebug passed. All 40 tests passed with zero failures, errors, or skips.
+  Lint reported no issues. The settings tests cover immediate persistence, binding, recreation, repeat selections,
+  updates to one or all widget IDs, preservation of unrelated overrides, and the widget ID returned to the launcher.
+  app/build/outputs/apk/debug/app-debug.apk measured 1,086,336 bytes.
+  The local APK and both installed APKs had the same SHA-256 digest.
+    0d09ba2e723d6b472e93008629820ab5d67df9e3d5742baf184b9387e0292083
+  Both emulators exited. A process scan found no running emulator, QEMU, ADB, Gradle, or Kotlin daemon.
+
+R3-04 split agenda | December 5, 2026 | Combined R3 base 88e115a
+
+Android 15 cover emulator
+  The widget host on calendar_cover used 250 × 110 dp at 420 dpi. Each native screenshot crop measures 656 × 289 px.
+  The before captures used the e085ef2 APK. The after captures used the combined R3 debug APK.
+  Both runs used December 5, the same host bounds, and the same eight visible calendar events.
+  The before list showed five events and "+3 more" below the weekday, date, and lunar header.
+  The after list started at the top of the pane. It showed seven complete 34 px rows and "+1 more".
+  The 26 px footer fit with 1 px to spare. The left month pane matched pixel for pixel in all three pairs.
+  With one visible empty calendar, the pane showed "No events today".
+  Revoking READ_CALENDAR showed "See today's events", "Calendar access is off", and "Allow access".
+  With permission and all calendars hidden, the pane showed "No calendars" and the sync hint.
+  In all three empty states, the space above and below the message differed by at most 1 px.
+
+Screenshots under docs/screenshots/
+  Eight events         split-r3-events-before.png   split-r3-events-after.png
+  No events            split-r3-empty-before.png    split-r3-empty-after.png
+  Permission denied    split-r3-denied-before.png   split-r3-denied-after.png
+  No visible calendars                              split-r3-no-calendars-after.png
+
+Build and cleanup
+  ./gradlew testDebugUnitTest assembleDebug lintDebug passed. All 42 JVM tests passed with zero skips. Lint reported no issues.
+  Tests exercised the optional localized header, the split's hidden header views, row counts, exact fit, overflow, and centered empty states.
+  app/build/outputs/apk/debug/app-debug.apk measured 1,086,445 bytes. The installed APK matched its SHA-256 digest.
+    2211bc077a954d09aca8eb03bda9a31d9c7cfd65e1dfe84214a4ae559e924aec
+  The cover emulator, QEMU, the private ADB server, and the Gradle daemon exited.

@@ -97,7 +97,7 @@ internal class WidgetViews(
             // The split card supplies the same padding and background as the included month.
             view.setInt(R.id.month_pane, "setBackgroundResource", 0)
             view.setViewPadding(R.id.month_pane, 0, 0, 0, 0)
-            AgendaViews(context, clock).bind(view, split, today, lunar.convert(today).fullLabel,
+            AgendaViews(context, clock).bind(view, split, headerDay = null,
                 available - paneWidth, height, size.sidePadding, agenda.value, language, options.hideLunar)
         }
         val metrics = CellMetrics(size, monthWidth, height, grid.weeks.size, options.hideLunar)

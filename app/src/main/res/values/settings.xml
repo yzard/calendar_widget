@@ -9,7 +9,6 @@
     <string name="location_searching">Waiting for a location. Make sure that device location is on.</string>
     <string name="location_cached">Sun times use the last saved location.</string>
     <string name="background_location">To update as you travel, choose “Allow all the time” in location permissions.</string>
-    <string name="save">Save</string>
     <string name="agenda_settings">Today’s events</string>
     <string name="agenda_explain">Allow Calendar Widget to read events from the calendars synced to this device. Wide widgets show today’s events beside the month.</string>
     <string name="agenda_on">Calendar access is on</string>
@@ -18,7 +17,6 @@
     <string name="language">Language</string>
     <string name="language_hint">For all widgets and this screen. Your phone’s language stays the same.</string>
     <string name="location_button">Location</string>
-    <string name="hide_sun">Hide sunrise and sunset</string>
     <string name="hide_lunar">Hide lunar dates</string>
     <string name="hide_lunar_hint">Show only Gregorian dates, with larger numbers.</string>
     <string name="calendar_button">Calendar</string>

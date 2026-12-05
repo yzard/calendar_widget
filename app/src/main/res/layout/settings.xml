@@ -28,19 +28,18 @@
         </LinearLayout>
         <LinearLayout style="@style/SettingsCard">
             <LinearLayout style="@style/SettingsRow">
-                <LinearLayout style="@style/SettingsBand">
-                    <TextView style="@style/SettingsLabel" android:text="@string/sun_times" android:labelFor="@+id/location_button" />
-                    <Button android:id="@id/location_button" style="@style/SettingsButton" />
+                <LinearLayout style="@style/SettingsBand" android:minHeight="56dp">
+                    <TextView style="@style/SettingsLabel" android:text="@string/sun_times"
+                        android:layout_marginEnd="8dp" android:maxLines="2" android:labelFor="@+id/hide_sun" />
+                    <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:orientation="horizontal" android:gravity="center_vertical" android:baselineAligned="false">
+                        <Button android:id="@+id/location_button" style="@style/SettingsButton" />
+                        <Switch android:id="@id/hide_sun" style="@style/SettingsSwitch" android:saveEnabled="false"
+                            android:layout_marginStart="8dp" android:contentDescription="@string/sun_times" />
+                    </LinearLayout>
                 </LinearLayout>
                 <TextView android:id="@+id/location_status" style="@style/SettingsNote" />
                 <TextView android:id="@+id/background_hint" style="@style/SettingsNote" android:text="@string/background_location" />
-            </LinearLayout>
-            <View style="@style/SettingsRule" />
-            <LinearLayout style="@style/SettingsRow">
-                <LinearLayout style="@style/SettingsBand">
-                    <TextView style="@style/SettingsLabel" android:text="@string/hide_sun" android:labelFor="@+id/hide_sun" />
-                    <Switch android:id="@id/hide_sun" style="@style/SettingsSwitch" android:contentDescription="@string/hide_sun" />
-                </LinearLayout>
             </LinearLayout>
         </LinearLayout>
         <LinearLayout style="@style/SettingsCard">
@@ -57,13 +56,10 @@
             <LinearLayout style="@style/SettingsRow">
                 <LinearLayout style="@style/SettingsBand">
                     <TextView style="@style/SettingsLabel" android:text="@string/hide_lunar" android:labelFor="@+id/hide_lunar" />
-                    <Switch android:id="@id/hide_lunar" style="@style/SettingsSwitch" android:contentDescription="@string/hide_lunar" />
+                    <Switch android:id="@id/hide_lunar" style="@style/SettingsSwitch" android:saveEnabled="false" android:contentDescription="@string/hide_lunar" />
                 </LinearLayout>
                 <TextView android:id="@+id/hide_lunar_hint" style="@style/SettingsNote" android:text="@string/hide_lunar_hint" />
             </LinearLayout>
         </LinearLayout>
-        <Button android:id="@+id/save" style="@style/SettingsButton" android:layout_width="match_parent"
-            android:layout_marginTop="24dp" android:textSize="16sp" android:background="@drawable/settings_save"
-            android:text="@string/save" />
     </LinearLayout>
 </ScrollView>
