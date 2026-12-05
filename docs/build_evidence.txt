@@ -1,120 +1,66 @@
-Calendar Widget | 2026-12-05 | Arch Linux x86_64
+Compact calendar widget | December 5, 2026
 
-Toolchain
-  Amazon Corretto 17.0.21.1, Gradle 8.11.1, Android Gradle Plugin 8.9.2, Kotlin 2.1.20
-  Official Android command-line tools 12.0, platform-tools 37.0.3, build-tools 35.0.0
-  Android SDK platform 35, minSdk 26, targetSdk 35
-  Package info.zhuoyin.calendarwidget, version 1.0 (1), debug
+Build
+  Local main, Android SDK 35, JDK 17, Gradle 8.11.1, minSdk 26, targetSdk 35.
+  ./gradlew testDebugUnitTest assembleDebug lintDebug
+  BUILD SUCCESSFUL. lintDebug reported 0 errors and 0 warnings.
 
-Build command
-  ./gradlew testDebugUnitTest assembleDebug lintDebug --rerun-tasks
+JVM tests
+  LunarCalendarTest     4 passed
+  MonthGridTest         4 passed
+  SolarTimesTest        3 passed
+  WidgetLayoutTest      2 passed
+  WidgetViewsTest       4 passed
+  Total                17 passed, 0 failures, 0 errors, 0 skipped
 
-JVM test results
-  LunarCalendarTest    4 passed
-  MonthGridTest        4 passed
-  SolarTimesTest       3 passed
-  Total                11 passed, 0 failed, 0 errors, 0 skipped
+  Robolectric inflated the production RemoteViews and inspected every lunar label and its parents.
+  The six-row cases covered 110×110, 96×96, 100×98, 180×110, and 110×180 dp.
+  The five-row case covered 104×112 dp. The tests also exercised the empty API 35 size bundle
+  and the portrait and landscape bounds on simulated API 30.
 
-Lint
-  lintDebug passed with 0 errors and 0 warnings.
-
-APK
+Debug APK
   app/build/outputs/apk/debug/app-debug.apk
-  950289 bytes
-  SHA-256 dffc1e5c0f4dcd0167f9e394d2510349f77f0e8da341c9e2a1474c96b53a20d8
-  apksigner verify exited 0.
+  966030 bytes
+  SHA-256 eec1f4d49e9072a58af3fde3ce60cfd69949a7196ee99941089520baca2cf344
+  apksigner verify exited 0. Both emulators returned the same SHA-256 for the installed APK.
 
-Android 15 (API 35) x86_64 AOSP emulator, Launcher3
-  Added the widget through the launcher picker and saved its Sunday-first configuration.
-  With no fix, both times were --:--. Tapping Set location opened this widget's settings.
-  Granted foreground location using the Android dialog and injected a New York GPS fix.
-  Dec 5 showed 7:04 AM and 4:29 PM EST, against the USNO reference of 7:05 AM and 4:29 PM.
-  Changed one widget to Monday first, then used the launcher activity to apply Sunday to all.
-  Tapping the grid opened com.android.calendar/.AllInOneActivity through the fallback.
-  With background permission, a simulated Los Angeles fix changed the times with settings closed.
-  Changed the system time zone and observed updated local times. Observed the 24-hour clock.
-  After permission revocation, the widget still showed sun times from the saved coordinates.
-  Changed the emulator clock to Aug 15 and counted 42 date cells. December had 35.
-  At a compact launcher size, the May grid showed 42 dates and hid the lunar labels.
-  Crossed local midnight from Nov 30 to Dec 1. The title changed from NOV to DEC.
-  AlarmManager listed the next refresh for Dec 2 at 00:00.
-  After an emulator reboot, the widget returned and AlarmManager listed the next midnight refresh.
-  docs/widget-emulator.png is an 804 x 820 pixel crop from the installed widget on the launcher.
-  The screenshot shows Sunday first, Dec 5 highlighted, and calculated New York times.
+Launcher captures
+  Android 15 (API 35), AOSP x86_64, Launcher3, portrait.
+  Cover profile: 1080×2520 px at 420 dpi. Inner profile: 1968×2184 px at 360 dpi.
+  The widget picker placed the widget at 4×4. Dragging the launcher handles resized it to 2×2.
+  Launcher3 stored spans of 2×2 and 4×4 on each profile.
+  The emulator clock showed Saturday, January 16, 2027. January occupied six Sunday-first rows.
+  A simulated New York location gave sunrise at 7:18 AM and sunset at 4:52 PM EST.
 
-Limits
-  No physical Samsung Fold, Android 8-11 launcher, or installed Google Calendar test.
-  Locale-change delivery, Doze delays, and a real GPS fix were not separately exercised.
+  Screenshot                        Card (px)    Week row (px)    Lunar view height (px)
+  docs/screenshots/cover-2x2.png     382×766        112–113                 20
+  docs/screenshots/cover-4x4.png     796×1564       220–221                 30
+  docs/screenshots/inner-2x2.png     564×598         64–65                  21
+  docs/screenshots/inner-4x4.png    1160×1322       175–176                 34
 
-Gradle output
-> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
-> Task :app:preBuild UP-TO-DATE
-> Task :app:preDebugBuild UP-TO-DATE
-> Task :app:checkDebugAarMetadata
-> Task :app:generateDebugResValues
-> Task :app:mapDebugSourceSetPaths
-> Task :app:generateDebugResources
-> Task :app:mergeDebugResources
-> Task :app:packageDebugResources
-> Task :app:createDebugCompatibleScreenManifests
-> Task :app:extractDeepLinksDebug
-> Task :app:parseDebugLocalResources
-> Task :app:processDebugMainManifest
-> Task :app:processDebugManifest
-> Task :app:preDebugUnitTestBuild UP-TO-DATE
-> Task :app:javaPreCompileDebug
-> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
-> Task :app:javaPreCompileDebugUnitTest
-> Task :app:mergeDebugShaders
-> Task :app:compileDebugShaders NO-SOURCE
-> Task :app:generateDebugAssets UP-TO-DATE
-> Task :app:mergeDebugAssets
-> Task :app:compressDebugAssets
-> Task :app:desugarDebugFileDependencies
-> Task :app:checkDebugDuplicateClasses
-> Task :app:mergeDebugJniLibFolders
-> Task :app:mergeDebugNativeLibs NO-SOURCE
-> Task :app:stripDebugDebugSymbols NO-SOURCE
-> Task :app:mergeLibDexDebug
-> Task :app:validateSigningDebug
-> Task :app:writeDebugAppMetadata
-> Task :app:writeDebugSigningConfigVersions
-> Task :app:preDebugAndroidTestBuild SKIPPED
-> Task :app:generateDebugAndroidTestResValues
-> Task :app:extractProguardFiles
-> Task :app:processDebugManifestForPackage
-> Task :app:processDebugResources
-> Task :app:mergeExtDexDebug
-> Task :app:compileDebugKotlin
-> Task :app:compileDebugJavaWithJavac NO-SOURCE
-> Task :app:bundleDebugClassesToRuntimeJar
-> Task :app:bundleDebugClassesToCompileJar
-> Task :app:processDebugJavaRes
-> Task :app:dexBuilderDebug
-> Task :app:mergeDebugGlobalSynthetics
-> Task :app:mergeProjectDexDebug
-> Task :app:generateDebugAndroidTestLintModel
-> Task :app:generateDebugLintReportModel
-> Task :app:generateDebugUnitTestLintModel
-> Task :app:mergeDebugJavaResource
-> Task :app:packageDebug
-> Task :app:createDebugApkListingFileRedirect
-> Task :app:assembleDebug
-> Task :app:lintAnalyzeDebugAndroidTest
-> Task :app:lintAnalyzeDebugUnitTest
-> Task :app:lintAnalyzeDebug
-> Task :app:lintReportDebug
-> Task :app:lintDebug
-> Task :app:compileDebugUnitTestKotlin
-> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
-> Task :app:processDebugUnitTestJavaRes
+Exact-size captures
+  Launcher3 allocated more than 110×110 dp at 2×2 on both profiles.
+  A separate Android AppWidgetHost bound the installed provider and reported a single square size.
+  The host allocated exactly that size with zero host padding. It read the font sizes from Android TextViews.
+  All eight PNGs are native-resolution adb screencap crops of the widget background.
 
-> Task :app:testDebugUnitTest
+  Screenshot                        Card (px)   Week row (px)   Day font (px)   Lunar font (px)   Lunar view height (px)
+  docs/screenshots/cover-110dp.png   289×289        33–34            17.29            11.97                  14
+  docs/screenshots/inner-110dp.png   248×248        28–29            14.82            10.26                  12–13
+  docs/screenshots/cover-96dp.png    252×252        30–31            15.75            11.81                  13–14
+  docs/screenshots/inner-96dp.png    216×216        25–26            13.50            10.13                  11
 
-BUILD SUCCESSFUL in 6s
-49 actionable tasks: 49 executed
+Readability
+  All eight view hierarchies contained 42 dates and 42 nonempty lunar labels.
+  Each lunar label's bounds contained drawn pixels in its screenshot.
+  Both 2×2 launcher crops show JAN, both sun times, seven weekday headings, red weekends, and January 16 in a pink pill.
+  The lunar month name 腊月 appears below January 8. Six rows remain visible, including the dim dates in February.
+  At the exact sizes, Tiny and Micro use a 13 dp corner radius to keep the outside text inside the card.
+  On the cover profile, 12 px lunar characters need close inspection. On the inner profile, 10 px characters are harder to distinguish.
+  Dense characters and dim adjacent-month dates are difficult to read at a glance at the smaller sizes.
 
-Shutdown
-  ./gradlew --stop
-  1 Daemon stopped
-  The test emulator and its private ADB server exited.
+Limits and cleanup
+  These profiles approximate Fold screens. Physical Fold 8 hardware, Samsung One UI, and folding transitions remain untested.
+  Android 8–11 launcher behavior had JVM coverage on API 30 only. No pre-31 device screenshot was taken.
+  This run used simulated location data. It did not repeat calendar launch, travel, midnight, or permission-change tests.
+  Both emulators, QEMU processes, the private ADB server, and the Gradle daemon exited.

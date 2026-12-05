@@ -1,0 +1,86 @@
+package info.zhuoyin.calendarwidget
+
+import android.appwidget.AppWidgetManager
+import android.content.Context
+import android.os.Bundle
+import android.util.SizeF
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import info.zhuoyin.calendarwidget.core.LunarTable
+import info.zhuoyin.calendarwidget.core.MonthGrid
+import info.zhuoyin.calendarwidget.core.WeekStart
+import java.time.LocalDate
+import java.time.ZoneId
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class WidgetViewsTest {
+    private val january = LocalDate.of(2027, 1, 16)
+
+    private fun reported(size: SizeF) = Bundle().apply {
+        putParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES, arrayListOf(size))
+    }
+
+    private fun assertVisibleLabels(date: LocalDate, options: Bundle, rows: Int, expectedLayout: Int) {
+        val context: Context = RuntimeEnvironment.getApplication()
+        val remote = WidgetViews(context, 1, date, ZoneId.of("UTC"), WeekStart.SUNDAY, null).forOptions(options)
+        val widget = remote.apply(context, FrameLayout(context))
+        val monthLabel = widget.findViewById<TextView>(R.id.month_label)
+        val reference = android.view.LayoutInflater.from(context).inflate(expectedLayout, FrameLayout(context), false)
+        assertEquals(reference.findViewById<TextView>(R.id.month_label).textSize, monthLabel.textSize, 0f)
+        val grid = MonthGrid.create(date, WeekStart.SUNDAY, LunarTable)
+        assertEquals(rows, grid.weeks.size)
+        val ids = listOf(R.id.row0, R.id.row1, R.id.row2, R.id.row3, R.id.row4, R.id.row5)
+        for ((index, week) in grid.weeks.withIndex()) {
+            val row = widget.findViewById<LinearLayout>(ids[index])
+            assertEquals(View.VISIBLE, row.visibility)
+            assertEquals(7, row.childCount)
+            for ((column, day) in week.withIndex()) {
+                val label = row.getChildAt(column).findViewById<TextView>(R.id.cell_lunar)
+                val ancestors = generateSequence<View>(label) { it.parent as? View }
+                assertTrue(ancestors.all { it.visibility == View.VISIBLE })
+                assertEquals(day.lunar.label, label.text.toString())
+                assertTrue(label.textSize > 0f)
+            }
+        }
+    }
+
+    @Test fun compactSixRowMonthKeepsAll42LunarLabels() {
+        for (size in listOf(SizeF(110f, 110f), SizeF(96f, 96f), SizeF(100f, 98f),
+                SizeF(180f, 110f), SizeF(110f, 180f))) {
+            val layout = if (size.height < 100) R.layout.widget_micro else R.layout.widget_tiny
+            assertVisibleLabels(january, reported(size), 6, layout)
+        }
+    }
+
+    @Test fun narrowFiveRowMonthKeepsAll35LunarLabels() {
+        assertVisibleLabels(LocalDate.of(2026, 12, 5), reported(SizeF(104f, 112f)), 5, R.layout.widget_tiny)
+    }
+
+    @Test fun missingSizesSupplyAMicroFallback() {
+        assertVisibleLabels(january, Bundle(), 6, R.layout.widget_micro)
+    }
+
+    @Test @Config(sdk = [30])
+    fun legacyBoundsSelectTheCompactLayoutInBothOrientations() {
+        val options = Bundle().apply {
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 96)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 110)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 180)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 96)
+        }
+        RuntimeEnvironment.setQualifiers("+port")
+        assertVisibleLabels(january, options, 6, R.layout.widget_tiny)
+        RuntimeEnvironment.setQualifiers("+land")
+        assertVisibleLabels(january, options, 6, R.layout.widget_micro)
+    }
+}

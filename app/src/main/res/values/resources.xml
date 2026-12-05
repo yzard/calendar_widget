@@ -1,7 +1,8 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">Calendar Widget</string>
     <string name="widget_description">Month calendar with Chinese lunar dates and local sun times</string>
     <string name="set_location">Set location</string>
+    <string name="set_location_short">Set\nlocation</string>
     <string name="sunrise">Sunrise</string>
     <string name="sunset">Sunset</string>
     <string name="unavailable">--:--</string>
@@ -24,6 +25,7 @@
         <item name="android:layout_height">wrap_content</item>
         <item name="android:fontFamily">sans-serif</item>
         <item name="android:includeFontPadding">false</item>
+        <item name="android:fallbackLineSpacing" tools:targetApi="p">false</item>
         <item name="android:maxLines">1</item>
         <item name="android:textColor">@color/cw_text</item>
     </style>

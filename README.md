@@ -2,9 +2,14 @@
 
 Calendar Widget shows the current month, Chinese lunar dates, and local sunrise and sunset on an Android home screen. It supports Android 8.0 (API 26) and later. The app calculates both calendars and sun times offline.
 
-![Android 15 launcher showing December 2026 with December 5 highlighted and New York sun times](docs/widget-emulator.png)
+The widget starts at 4×4 home-screen cells. It can shrink to 2×2 or grow in either direction. All sizes show the month, sun times, weekdays, dates, lunar labels, red weekends, and today’s highlight.
 
-The image shows the installed widget on the Android 15 emulator with a simulated New York location. The [design reference](docs/design/preview.png) uses illustrative sun times.
+| Android 15 launcher | 2×2 cells | 4×4 cells |
+|---|---|---|
+| Narrow cover profile | [Cover 2×2](docs/screenshots/cover-2x2.png) | [Cover 4×4](docs/screenshots/cover-4x4.png) |
+| Wider inner profile | [Inner 2×2](docs/screenshots/inner-2x2.png) | [Inner 4×4](docs/screenshots/inner-4x4.png) |
+
+These screenshots show January 2027, a six-row month, with a simulated New York location.
 
 ## Build and install
 
@@ -53,7 +58,11 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 2. Open **Widgets** and add **Calendar Widget**.
 3. Choose Sunday, Monday, or Saturday as the first day of the week. Sunday is the initial choice.
 4. To show sunrise and sunset, tap **Use device location** and choose a permission level.
-5. Tap **Save**. To resize the widget, touch and hold it and drag the launcher handles.
+5. Tap **Save** to place the 4×4 widget.
+6. Touch and hold the widget until the resize handles appear.
+7. Drag a side handle inward until the widget spans two columns.
+8. Drag the top or bottom handle inward until it spans two rows.
+9. Tap outside the widget to finish.
 
 The add screen saves the week start for that widget. Launchers that support widget reconfiguration can reopen this screen. Opening Calendar Widget from the app drawer and tapping **Save** applies the choice to all widgets and sets the default for new ones.
 
@@ -75,6 +84,16 @@ The JVM tests use the same pure Kotlin lunar table as the widget. The table enco
 
 The offline solar calculation uses NOAA’s fractional-year equations and a 90.833° zenith. On December 5, 2026, the U.S. Naval Observatory gives 07:05 and 16:29 EST for New York. The tests allow three minutes for this approximation. Terrain and weather can affect observed times. If the sun does not rise or set that day, its time shows `--:--`. [NOAA equations](https://gml.noaa.gov/grad/solcalc/solareqns.PDF) · [U.S. Naval Observatory reference](https://aa.usno.navy.mil/api/rstt/oneday?date=2026-12-05&coords=40.7128%2C-74.0060&tz=-5)
 
-Android renders native text and vector icons in five or six rows. On Android 12 and later, the launcher selects a layout from its reported sizes. Earlier versions use portrait and landscape bounds. Rows shorter than 30 dp hide the lunar labels to keep the day numbers readable.
+The launcher determines how much space each cell occupies. The widget uses that space in density-independent pixels (dp) to choose a layout. Android 12 and later support a set of layouts for the sizes a launcher reports. Earlier versions use the portrait and landscape bounds.
+
+| Layout | When it applies | What changes |
+|---|---|---|
+| Tiny | Either dimension below 170 dp | Compact header, two-line location hint, and a highlight that fits today’s text |
+| Micro | Tiny with less than 11.54 dp per week after reserving 34 dp | Shorter header and smaller margins leave more room for lunar dates |
+| Small | Remaining sizes below 240 dp wide or 250 dp tall | One-line location hint and more room between dates |
+| Medium | Remaining sizes below 310 dp wide or 320 dp tall | Larger header and date text, including the nominal 250×250 dp default |
+| Large | At least 310×320 dp | Largest text and wider margins for 5×5 and larger placements |
+
+At exactly 110×110 dp, a six-row month uses 4.56 dp lunar text. It measures about 12 pixels on the cover profile and 10 pixels on the inner profile. At that size, dense characters and dim adjacent-month dates are hard to read at a glance. Each lunar label stays on screen. Resizing outward makes it easier to read. Widget text uses dp so a larger system font setting cannot push a date off its row. [110 dp cover screenshot](docs/screenshots/cover-110dp.png) · [96 dp inner screenshot](docs/screenshots/inner-96dp.png)
 
 The [build evidence](docs/build_evidence.txt) records the JVM, lint, APK, and emulator results. Physical Samsung Fold screens, Google Calendar itself, and Android 8–11 launchers still need device testing.

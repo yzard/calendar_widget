@@ -19,20 +19,6 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.Date
 
-private enum class LayoutSize(val layout: Int, val reservedHeight: Int) {
-    SMALL(R.layout.widget_small, 68),
-    MEDIUM(R.layout.widget_medium, 92),
-    LARGE(R.layout.widget_large, 118);
-
-    companion object {
-        fun forBounds(w: Float, h: Float) = when {
-            w >= 330 && h >= 340 -> LARGE
-            w >= 250 && h >= 260 -> MEDIUM
-            else -> SMALL
-        }
-    }
-}
-
 private val lunar = LunarCalendar { date ->
     if (date in LunarTable.supportedDates) {
         LunarTable.convert(date)
@@ -66,22 +52,31 @@ internal class WidgetViews(
             @Suppress("DEPRECATION")
             val reported = options.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES)
                 .orEmpty().filter { it.width > 0 && it.height > 0 }.distinct()
-            val sizes = if (reported.size in 1..6) reported else listOf(
-                SizeF(250f, 180f), SizeF(250f, 260f), SizeF(330f, 340f))
+            if (reported.isEmpty()) {
+                return RemoteViews(fallbackSizes.associateWith { bounds ->
+                    val size = if (bounds == fallbackSizes.first()) LayoutSize.MICRO
+                        else LayoutSize.forBounds(bounds.width, bounds.height, grid.weeks.size)
+                    render(bounds.width, bounds.height, size)
+                })
+            }
+            // Keep both extremes when a host supplies more sizes than the parcel budget.
+            val sizes = if (reported.size <= 8) reported else {
+                val ordered = reported.sortedBy { it.width * it.height }
+                (0..7).map { ordered[it * ordered.lastIndex / 7] }
+            }
             return RemoteViews(sizes.associateWith { render(it.width, it.height) })
         }
-        fun dimension(key: String, fallback: Int) =
-            options.getInt(key).takeIf { it > 0 }?.toFloat() ?: fallback.toFloat()
-        val portrait = render(dimension(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250),
-            dimension(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 260))
-        val landscape = render(dimension(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 250),
-            dimension(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 180))
+        fun dimension(key: String) = options.getInt(key).takeIf { it > 0 }?.toFloat() ?: 250f
+        val portrait = render(dimension(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH),
+            dimension(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT))
+        val landscape = render(dimension(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH),
+            dimension(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT))
         return RemoteViews(landscape, portrait)
     }
 
-    private fun render(width: Float, height: Float): RemoteViews {
-        val size = LayoutSize.forBounds(width, height)
-        val rowHeight = (height - size.reservedHeight) / grid.weeks.size
+    private fun render(width: Float, height: Float,
+        size: LayoutSize = LayoutSize.forBounds(width, height, grid.weeks.size)): RemoteViews {
+        val metrics = CellMetrics(size, width, height, grid.weeks.size)
         val view = RemoteViews(context.packageName, size.layout)
         view.setOnClickPendingIntent(android.R.id.background, calendarTap)
         view.setOnClickPendingIntent(R.id.sun_box, if (location == null) settingsTap else calendarTap)
@@ -97,13 +92,16 @@ internal class WidgetViews(
             view.removeAllViews(row)
             val week = grid.weeks.getOrNull(index)
             view.setViewVisibility(row, if (week == null) View.GONE else View.VISIBLE)
-            week?.forEach { view.addView(row, cell(it, size, rowHeight)) }
+            week?.forEach { view.addView(row, cell(it, metrics)) }
         }
         return view
     }
 
-    private fun cell(day: DayCell, size: LayoutSize, rowHeight: Float): RemoteViews {
-        val view = RemoteViews(context.packageName, R.layout.widget_cell)
+    private fun cell(day: DayCell, metrics: CellMetrics): RemoteViews {
+        val size = metrics.size
+        val view = RemoteViews(context.packageName, size.cellLayout)
+        val label = day.lunar.label
+        val lunarSize = metrics.lunarSize(label)
         val (numberColor, lunarColor) = when (day.role) {
             ColorRole.TODAY -> R.color.cw_text to R.color.cw_today_lunar
             ColorRole.ADJACENT -> R.color.cw_dim to R.color.cw_dim_lunar
@@ -111,23 +109,35 @@ internal class WidgetViews(
             ColorRole.WEEKDAY -> R.color.cw_text to R.color.cw_lunar
         }
         if (day.role == ColorRole.TODAY) {
-            val pill = if (size == LayoutSize.LARGE) R.drawable.bg_today_large else R.drawable.bg_today
-            view.setInt(R.id.cell_root, "setBackgroundResource", pill)
+            val target = if (size.compact) R.id.cell_pill else R.id.cell_root
+            view.setInt(target, "setBackgroundResource", size.pill)
+            if (size.compact) {
+                // Leave the entire text stack available when a six-row month fills the cell.
+                val density = context.resources.displayMetrics.density
+                val textWidth = maxOf(metrics.number * 1.2f, lunarSize * label.length)
+                val side = ((metrics.innerWidth - textWidth) / 2).coerceIn(0f, 1f)
+                val textHeight = 1.17f * (metrics.number + lunarSize) - .75f
+                val vertical = ((metrics.innerHeight - textHeight) / 2).coerceIn(0f, .5f)
+                val px = (side * density).toInt()
+                val py = (vertical * density).toInt()
+                view.setViewPadding(target, px, py, px, py)
+            }
         }
         view.setTextViewText(R.id.cell_num, day.date.dayOfMonth.toString())
-        view.setTextViewText(R.id.cell_lunar, day.lunar.label)
+        view.setTextViewText(R.id.cell_lunar, label)
         view.setTextColor(R.id.cell_num, context.getColor(numberColor))
         view.setTextColor(R.id.cell_lunar, context.getColor(lunarColor))
-        view.setTextViewTextSize(R.id.cell_num, TypedValue.COMPLEX_UNIT_DIP, (rowHeight * .4f).coerceIn(13f, 28f))
-        view.setTextViewTextSize(R.id.cell_lunar, TypedValue.COMPLEX_UNIT_DIP, (rowHeight * .2f).coerceIn(8f, 13f))
-        view.setViewVisibility(R.id.cell_lunar, if (rowHeight < 30) View.GONE else View.VISIBLE)
+        view.setTextViewTextSize(R.id.cell_num, TypedValue.COMPLEX_UNIT_DIP, metrics.number)
+        view.setTextViewTextSize(R.id.cell_lunar, TypedValue.COMPLEX_UNIT_DIP, lunarSize)
         if (size == LayoutSize.LARGE) {
-            view.setViewPadding(R.id.cell_lunar, 0, context.resources.displayMetrics.density.toInt().coerceAtLeast(1), 0, 0)
+            view.setViewPadding(R.id.cell_lunar, 0, context.resources.displayMetrics.density.toInt(), 0, 0)
         }
         return view
     }
 
     companion object {
+        private val fallbackSizes = listOf(SizeF(96f, 96f), SizeF(110f, 110f), SizeF(180f, 110f),
+            SizeF(110f, 180f), SizeF(180f, 180f), SizeF(250f, 250f), SizeF(320f, 320f))
         private val rows = intArrayOf(R.id.row0, R.id.row1, R.id.row2, R.id.row3, R.id.row4, R.id.row5)
         private val headers = intArrayOf(R.id.wd0, R.id.wd1, R.id.wd2, R.id.wd3, R.id.wd4, R.id.wd5, R.id.wd6)
     }

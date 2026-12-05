@@ -1,0 +1,5 @@
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#0B0B0D" />
+    <!-- Keep the outside lunar glyphs and sun times inside the outline at 96 dp. -->
+    <corners android:radius="13dp" />
+</shape>
