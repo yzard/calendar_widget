@@ -5,7 +5,7 @@
     <string name="set_location_short">Set\nlocation</string>
     <string name="sunrise">Sunrise</string>
     <string name="sunset">Sunset</string>
-    <string name="unavailable">--:--</string>
+    <string name="unavailable" translatable="false">--:--</string>
     <string name="no_calendar">Install a calendar app to open this date.</string>
     <dimen name="cw_radius">24dp</dimen>
     <color name="cw_text">#FFFFFF</color>

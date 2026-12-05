@@ -1,3 +1,20 @@
+R2-01 and Simplified Chinese | December 5, 2026 | Base 98f8a39
+  Android documents the date URI without a view-mode extra. No stable public Month selector
+  was found for Google Calendar on Android. Device report and sources: docs/calendar_month_view.md
+  ./gradlew testDebugUnitTest assembleDebug lintDebug passed.
+  JVM tests: 27 passed, 0 failures, 0 errors, 0 skipped. Lint: no issues.
+  All 35 translatable resources have Simplified Chinese entries.
+  The zh-CN Robolectric test rendered permission copy, an untitled all-day event, and overflow.
+  It also checked DEC and all seven English weekday headers.
+  Test report: app/build/reports/tests/testDebugUnitTest/index.html
+  Test report SHA-256: f0a3d2441483388106dd2548f007dfd210b52bfe8033fd46bd3d8bff114a32cb
+  Lint report: app/build/reports/lint-results-debug.txt
+  Lint report SHA-256: a69ecb171bea9d40de22744c85220b4a4ea12f5a25ce7976d67f2c88c9195334
+  Debug APK: app/build/outputs/apk/debug/app-debug.apk
+  APK SHA-256: 0130f316bbb8902481eccbc815978e07c80fd133ec4664863d82b73fb09de2c9
+  No emulator or physical device run in this pass. No new screenshots.
+  Gradle daemon stopped. The process list showed no remaining Gradle or Kotlin daemons.
+
 Portrait 4-column × 2-row fix | December 5, 2026 | Base 0b33710
   ./gradlew testDebugUnitTest assembleDebug lintDebug passed. All 26 JVM tests passed.
   Lint reported no issues. The local APK and the copy installed on calendar_inner matched.

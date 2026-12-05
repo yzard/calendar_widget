@@ -70,6 +70,33 @@ class WidgetViewsTest {
         assertVisibleLabels(LocalDate.of(2026, 12, 5), reported(SizeF(104f, 112f)), 5, R.layout.widget_tiny)
     }
 
+    @Test @Config(qualifiers = "zh-rCN")
+    fun chineseAgendaKeepsEnglishMonthAndWeekdayHeaders() {
+        val context: Context = RuntimeEnvironment.getApplication()
+        fun render(agenda: DeviceAgenda): View {
+            val views = WidgetViews(context, 1, LocalDate.of(2026, 12, 5), ZoneId.of("UTC"),
+                WeekStart.SUNDAY, null, lazy { agenda })
+            return views.forOptions(reported(SizeF(250f, 110f))).apply(context, FrameLayout(context))
+        }
+        fun View.label(id: Int) = findViewById<TextView>(id).text.toString()
+
+        val denied = render(DeviceAgenda.PermissionNeeded)
+        assertEquals("查看今日日程", denied.label(R.id.agenda_primary))
+        assertEquals("未开启日历权限", denied.label(R.id.agenda_secondary))
+        assertEquals("允许访问", denied.label(R.id.agenda_chip))
+        assertEquals("DEC", denied.label(R.id.month_label))
+        val headerIds = listOf(R.id.wd0, R.id.wd1, R.id.wd2, R.id.wd3, R.id.wd4, R.id.wd5, R.id.wd6)
+        assertEquals(listOf("Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"), headerIds.map { denied.label(it) })
+
+        val items = List(8) {
+            AgendaItem(CalendarEvent(it.toLong(), "", 0, 1, true, null), AgendaTime.ALL_DAY)
+        }
+        val events = render(DeviceAgenda.Events(items))
+        assertEquals("全天", events.label(R.id.event_time))
+        assertEquals("（无标题）", events.label(R.id.event_title))
+        assertEquals("还有 3 项", events.label(R.id.agenda_more))
+    }
+
     @Test fun splitKeepsTheCompactCalendarAndOnlyAddsCompleteRows() {
         val context: Context = RuntimeEnvironment.getApplication()
         val date = LocalDate.of(2026, 12, 5)

@@ -66,7 +66,9 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 The add screen saves the week start for that widget. Launchers that support widget reconfiguration can reopen this screen. Opening Calendar Widget from the app drawer and tapping **Save** applies the choice to all widgets and sets the default for new ones.
 
-Tap the calendar grid to open the current date in Google Calendar. If Google Calendar cannot handle the request, the widget tries other installed calendar apps. The receiving app controls its calendar view.
+Tap the calendar grid to open the current date in Google Calendar. If Google Calendar cannot handle the request, the widget tries other installed calendar apps. Google Calendar can reopen its last view. To see the month on your next tap, leave Google Calendar in Month view. [Month-view behavior on the Z Fold 8](docs/calendar_month_view.md)
+
+With a Chinese system language, the agenda, settings, permission explanations, and widget description use Simplified Chinese. English is the default. The month grid always uses English month and weekday abbreviations, such as DEC and Su.
 
 ## Today’s events
 
@@ -120,4 +122,4 @@ On Android 12 and later, the app uses the launcher’s reported sizes. If the la
 
 At exactly 110×110 dp, a six-row month uses 4.56 dp lunar text. It measures about 12 pixels on the cover profile and 10 pixels on the inner profile. At that size, dense characters and dim adjacent-month dates are hard to read at a glance. Each lunar label stays on screen. Resizing outward makes it easier to read. Widget text uses dp so a larger system font setting cannot push a date off its row. [110 dp cover screenshot](docs/screenshots/cover-110dp.png) · [96 dp inner screenshot](docs/screenshots/inner-96dp.png)
 
-The [build evidence](docs/build_evidence.txt) records the JVM, lint, APK, and emulator results. Physical Samsung Fold screens, Google Calendar itself, and Android 8–11 launchers still need device testing.
+The build evidence records JVM tests, lint, APK hashes, and earlier emulator runs. The R2-01 note records the month tap on both Z Fold 8 screens. The Chinese interface and Android 8–11 launcher behavior still need device testing. [Build evidence](docs/build_evidence.txt) · [R2-01 device report](docs/calendar_month_view.md)
