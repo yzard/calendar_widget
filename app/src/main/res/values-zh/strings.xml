@@ -42,6 +42,6 @@
     <string name="agenda_allow_short">允许</string>
     <string name="agenda_permission_first_line">查看今日</string>
     <string name="agenda_date_format">%1$s %2$d日</string>
-    <string name="settings_scope_this">以下设置仅适用于此小组件。</string>
+    <string name="settings_scope_this">每周起始日、日出日落和农历日期设置仅适用于此小组件。</string>
     <string name="settings_scope_all">以下设置适用于所有现有和新添加的小组件。</string>
 </resources>

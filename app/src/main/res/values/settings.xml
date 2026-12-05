@@ -23,6 +23,6 @@
     <string name="agenda_allow_short">Allow</string>
     <string name="agenda_permission_first_line">See today\'s</string>
     <string name="agenda_date_format">%1$s %2$d</string>
-    <string name="settings_scope_this">These settings apply to this widget.</string>
+    <string name="settings_scope_this">Week start, sun times, and lunar date settings apply to this widget.</string>
     <string name="settings_scope_all">These settings apply to all your widgets and new widgets.</string>
 </resources>

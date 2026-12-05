@@ -96,7 +96,7 @@ class SettingsActivity : Activity(), LocationListener {
         findViewById<TextView>(R.id.scope).setText(if (single) R.string.settings_scope_this else R.string.settings_scope_all)
         dropdown(R.id.language_choice, listOf(R.string.language_en, R.string.language_zh), language.ordinal) {
             language = WidgetLanguage.entries[it]
-            applySetting { putString("widgetLanguage", language.locale.language) }
+            applySetting(SettingKind.LANGUAGE) { putString("widgetLanguage", language.locale.language) }
             renderSettings()
         }
         dropdown(R.id.week_choice, listOf(R.string.sunday, R.string.monday, R.string.saturday), options.week.ordinal) {
@@ -166,7 +166,7 @@ class SettingsActivity : Activity(), LocationListener {
     }
 
     private fun applyOption(defaultKey: String, widgetKey: String, write: SharedPreferences.Editor.(String) -> Unit) {
-        applySetting { ids ->
+        applySetting(SettingKind.WIDGET_OPTION) { ids ->
             if (single) {
                 write("$widgetKey.$id")
             } else {
@@ -177,15 +177,15 @@ class SettingsActivity : Activity(), LocationListener {
         }
     }
 
-    private fun applySetting(write: SharedPreferences.Editor.(IntArray) -> Unit) {
-        val ids = if (single) intArrayOf(id) else MonthWidget.ids(this)
+    private fun applySetting(kind: SettingKind, write: SharedPreferences.Editor.(IntArray) -> Unit) {
+        val ids = if (kind.refreshesAllWidgets(single)) MonthWidget.ids(this) else intArrayOf(id)
         val editor = MonthWidget.preferences(this).edit()
         editor.write(ids)
         editor.apply()
         if (ids.isNotEmpty()) {
             MonthWidget.update(this, ids)
             MonthWidget.schedule(this)
-            widgetRendered = true
+            if (id in ids) widgetRendered = true
         }
     }
 

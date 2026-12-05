@@ -66,15 +66,16 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 8. For a 2×2 month, shrink the width to two columns. For a 2×4 placement, keep four columns.
 9. Tap outside the widget to finish.
 
-Select English or 中文 to change the settings screen immediately. All widgets use the same language the next time they refresh. Until you choose a different language, the app follows the system language. It uses 中文 for Chinese and English for other languages.
+Select English or 中文 to change the settings screen and all placed widgets immediately. Until you choose a different language, the app follows the system language. It uses 中文 for Chinese and English for other languages.
 
 English shows full month names such as DECEMBER and three-letter headings such as MON. Chinese shows 十二月 and weekday headings such as 一. The first column follows the selected week start. The agenda and app permission explanations use the selected language. Lunar dates use Chinese characters in both languages.
 
-The Sunrise and sunset switch next to Location starts on. Turn it off to give the month name the full header width. Hide lunar dates removes the lunar labels and enlarges the Gregorian numbers. During widget setup or reconfiguration, these switches and the week start apply to that widget. Each change saves immediately. From the app drawer, a change updates all placed widgets and sets the default for new widgets. From one widget, only that widget refreshes immediately.
+The Sunrise and sunset switch next to Location starts on. Turn it off to give the month name the full header width. Hide lunar dates removes the lunar labels and enlarges the Gregorian numbers. During widget setup or reconfiguration, these switches and the week start update only that widget. Each change saves immediately. From the app drawer, changing any of these three options updates all placed widgets and sets the default for new widgets.
 
 | Feature | Emulator screenshots |
 |---|---|
 | Settings | [English](docs/screenshots/settings-r3-en-autosave.png) · [中文](docs/screenshots/settings-r3-zh-autosave.png) |
+| Language change from one widget | [Both widgets in Chinese](docs/screenshots/r4-language-before.png) · [Both widgets in English](docs/screenshots/r4-language-after.png) |
 | Language at 2×2 | [DECEMBER](docs/screenshots/lunar-after-cover-2x2-en.png) · [十二月, Monday first](docs/screenshots/widget-cover-2x2-zh.png) |
 | Hide options at 110 dp | [Sun times hidden](docs/screenshots/widget-cover-110dp-zh-hidden-sun.png) · [Lunar dates hidden in a six-row month](docs/screenshots/widget-inner-110dp-en-hidden-lunar-six-rows.png) |
 | Calendar permission | [English](docs/screenshots/agenda-cover-236x112-denied-en.png) · [中文](docs/screenshots/agenda-cover-236x112-denied-zh.png) · [Short button at minimum width](docs/screenshots/agenda-cover-205x96-denied-en.png) |

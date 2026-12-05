@@ -179,5 +179,10 @@ class SettingsActivityTest {
         assertTrue(WidgetOptions.read(activity, 11).hideSun)
         assertFalse(WidgetOptions.read(activity, 12).hideSun)
         assertFalse(prefs.contains("defaultHideSun"))
+
+        select(single, R.id.language_choice, 1)
+        assertEquals(setOf(11, 12), setOf(updates.poll(5, TimeUnit.SECONDS), updates.poll(5, TimeUnit.SECONDS)))
+        assertEquals("zh", prefs.getString("widgetLanguage", null))
+        assertTrue(WidgetOptions.read(activity, 12).hideLunar)
     }
 }

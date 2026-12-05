@@ -5,6 +5,12 @@ import android.content.res.Configuration
 import info.zhuoyin.calendarwidget.core.WeekStart
 import info.zhuoyin.calendarwidget.core.WidgetLanguage
 
+internal enum class SettingKind {
+    LANGUAGE, WIDGET_OPTION;
+
+    fun refreshesAllWidgets(singleWidget: Boolean) = this == LANGUAGE || !singleWidget
+}
+
 internal fun Context.widgetLanguage(): WidgetLanguage {
     val code = MonthWidget.preferences(this).getString("widgetLanguage", resources.configuration.locales[0].language)
     return if (code == "zh") WidgetLanguage.ZH else WidgetLanguage.EN

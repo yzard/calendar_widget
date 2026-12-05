@@ -376,3 +376,25 @@ Build and cleanup
   app/build/outputs/apk/debug/app-debug.apk measured 1,086,445 bytes. The installed APK matched its SHA-256 digest.
     2211bc077a954d09aca8eb03bda9a31d9c7cfd65e1dfe84214a4ae559e924aec
   The cover emulator, QEMU, the private ADB server, and the Gradle daemon exited.
+
+R4-01 shared language refresh | December 5, 2026 | Base 3bae80b
+
+Android 15 launcher
+  On calendar_cover, Launcher3 showed widget 3 (4×2) above widget 6 (2×2) on the same page.
+  We opened “Change widget settings” from widget 3 and selected Chinese.
+  Both widgets showed 十二月 and 日 in the first weekday column.
+  We reopened settings from widget 3 and selected English.
+  While settings was open, dumpsys appwidget showed new RemoteViews for all four calendar widget IDs (3, 6, 26, 28).
+  Back returned to the same page. Widgets 3 and 6 both showed DECEMBER and SUN without a display switch.
+  Changing the first weekday, sunrise and sunset, and hide lunar from widget 3 refreshed only ID 3 each time.
+  Selecting English again kept the saved values and refreshed zero widgets.
+
+Launcher screenshots (1080 × 2520 px)
+  docs/screenshots/r4-language-before.png  Both widgets in Chinese.
+  docs/screenshots/r4-language-after.png   Both widgets in English.
+
+Build and cleanup
+  ./gradlew testDebugUnitTest assembleDebug lintDebug passed. All 43 JVM tests passed with zero skips. Lint found no issues.
+  The debug APK measured 1,086,995 bytes. The installed APK matched the local SHA-256 digest.
+    5ce7c0fd8d79ba6afc0e732dac521b74e677c36fd33d0f6458b571ef08d6d734
+  A process scan after shutdown found no running emulator, QEMU, ADB, Gradle, or Kotlin daemon.
