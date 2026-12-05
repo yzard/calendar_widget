@@ -4,6 +4,8 @@ Calendar Widget shows the current month, Chinese lunar dates, and local sunrise 
 
 The widget starts at 4×4 home-screen cells. It can shrink to 2×2 or grow in either direction. Each size shows the full month name, weekday headings, red weekends, and today’s highlight. You can hide sun times and lunar dates independently.
 
+Sunrise and sunset share a right-aligned row when both times fit beside the longest month name in the widget language. The header uses larger times and icons where space allows. At narrow widths it tightens the gaps, then stacks the times if needed. Hiding sun times gives the month the full header. [4×4 row](docs/screenshots/sunrow-cover-4x4.png) · [4×2 row](docs/screenshots/sunrow-inner-4x2.png) · [2×2 stacked](docs/screenshots/sunrow-cover-2x2-stacked.png) · [2×2 row](docs/screenshots/sunrow-inner-2x2-row.png)
+
 | Android 15 profile | 2×2 month | 2×4 split at the design size | 2×4 split in Launcher3 landscape | 4×4 month |
 |---|---|---|---|---|
 | Cover, 420 dpi | [Cover 2×2](docs/screenshots/lunar-after-cover-2x2-en.png) | [236×112 dp](docs/screenshots/cover-2x4.png) | [Cover 2×4](docs/screenshots/cover-2x4-launcher.png) | [Cover 4×4](docs/screenshots/cover-4x4.png) |

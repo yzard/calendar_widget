@@ -231,3 +231,51 @@ Settings and labels
   The R2-01 public calendar intent behavior and evidence remain in docs/calendar_month_view.md.
   Both AVDs, QEMU processes, the private ADB server, and the Gradle daemon exited.
   A process scan found no remaining emulator, QEMU, ADB, Gradle, or Kotlin daemon.
+
+Single-row sunrise and sunset header | December 5, 2026 | Base f13f83e
+
+Build
+  ./gradlew testDebugUnitTest assembleDebug lintDebug passed.
+  All 33 JVM tests passed, with 0 failures, errors, or skips. Lint reported no issues.
+  SHA-256 of app/build/reports/tests/testDebugUnitTest/index.html
+    2ea7809c13c84d19d16785df691fa4a25cf2b3a8736505633b6418c6e733a6fe
+  SHA-256 of app/build/reports/lint-results-debug.txt
+    a69ecb171bea9d40de22744c85220b4a4ea12f5a25ce7976d67f2c88c9195334
+  SHA-256 of app/build/outputs/apk/debug/app-debug.apk
+    f041c1ecdb223b6b28e8919758ab6400f70235395cdd6604fc1fb9feccf9ac80
+  Both emulators ran the APK with this hash.
+
+Header fit
+  Native-font JVM tests measured the full month and both time strings in the applied RemoteViews.
+  English 12-hour times fit at 344×352 dp and in the 320×150 dp split.
+  At 250×250 dp both DECEMBER and MAY selected the stacked layout.
+  At 104×112 dp DECEMBER also stacked. With the sun hidden, the month filled the header.
+  At 110×110 dp Chinese 12-hour times stacked. Chinese 24-hour times fit at 7 dp.
+  At 102×112 dp the API 35 test used tight gaps for Chinese 24-hour times.
+  At 150×140 dp the same times grew to the Tiny maximum of 9.5 dp.
+  Android measures the device font and rounds dimensions to pixels. Exact thresholds can differ from the HTML preview.
+  The API 30 JVM test exercised the stacked layout and the row with fixed XML icon sizes and standard gaps.
+
+Emulator captures
+  The Android 15 widget host used exact design bounds on calendar_cover (420 dpi) and calendar_inner (360 dpi).
+  The host showed December 5, 2026 with a simulated New York location.
+  The PNGs are native-resolution crops from adb screencap, under docs/screenshots/.
+
+  File                         Widget dp   Header       Month       Times             Time / icon dp
+  sunrow-cover-4x4.png          344×352     row          DECEMBER    7:04 AM, 4:29 PM  15 / 19.5
+  sunrow-inner-4x2.png          320×150     row in split DECEMBER    7:04 AM, 4:29 PM   7 / 9
+  sunrow-cover-2x2-stacked.png  104×112     stacked      DECEMBER    7:04 AM, 4:29 PM   7 / 8
+  sunrow-inner-2x2-row.png      110×110     row          十二月      07:04, 16:29       7 / 9
+  sunrow-hidden-month.png       104×112     hidden       DECEMBER
+  sunrow-inner-4x4-zh-24h.png   344×352     row          十二月      07:04, 16:29      20 / 26
+
+  The cover 4×4 month used 313 of 321 px. In the 4×2 month pane it used 125 of 127 px.
+  On the cover 2×2, hiding the times expanded the month view from 137 to 237 px, with equal insets.
+  On the inner 2×2, 十二月 used 72 of 74 px. A 7 px gap separated its view from the sunrise icon.
+  Both time views fit their full strings in each capture.
+  The inner Launcher3 widget showed 上午7:04 and 下午4:29 after a settings save.
+  With the phone on a 24-hour clock, saving refreshed the same widget to 07:04 and 16:29.
+  Selecting English and restoring the 12-hour clock changed the same widget to a stack with AM and PM.
+
+  Device screenshots cover Android 15. Android 8–11 launcher and physical Fold testing remain open.
+  Both emulators, QEMU, the private ADB server, and the Gradle daemon exited.

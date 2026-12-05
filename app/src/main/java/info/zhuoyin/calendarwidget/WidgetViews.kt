@@ -103,13 +103,13 @@ internal class WidgetViews(
         val metrics = CellMetrics(size, monthWidth, height, grid.weeks.size, options.hideLunar)
         view.setOnClickPendingIntent(android.R.id.background, calendarTap)
         view.setOnClickPendingIntent(R.id.sun_box, if (location == null) settingsTap else calendarTap)
-        fun sunText(instant: Instant?) = instant?.let { clock.format(Date.from(it.plusSeconds(30))) }
-            ?: context.getString(R.string.unavailable)
-        bindMonthHeader(view, context, size, monthWidth, grid, language, options.hideSun, location == null,
-            sunText(times?.sunrise), sunText(times?.sunset))
-        for ((id, instant) in listOf(R.id.sunrise_time to times?.sunrise, R.id.sunset_time to times?.sunset)) {
-            view.setTextColor(id, context.getColor(if (instant == null) R.color.cw_lunar else R.color.cw_text))
+        fun sunTime(instant: Instant?) = if (instant == null) {
+            SunTime(context.getString(R.string.unavailable), context.getColor(R.color.cw_lunar))
+        } else {
+            SunTime(clock.format(Date.from(instant.plusSeconds(30))), context.getColor(R.color.cw_text))
         }
+        bindMonthHeader(view, context, size, monthWidth, grid, language, options.hideSun, location == null,
+            sunTime(times?.sunrise), sunTime(times?.sunset))
         for ((index, row) in rows.withIndex()) {
             view.removeAllViews(row)
             val week = grid.weeks.getOrNull(index)

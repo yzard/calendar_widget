@@ -11,6 +11,7 @@ import android.widget.TextView
 import info.zhuoyin.calendarwidget.core.AgendaItem
 import info.zhuoyin.calendarwidget.core.AgendaTime
 import info.zhuoyin.calendarwidget.core.CalendarEvent
+import info.zhuoyin.calendarwidget.core.Coordinates
 import info.zhuoyin.calendarwidget.core.LunarTable
 import info.zhuoyin.calendarwidget.core.MonthGrid
 import info.zhuoyin.calendarwidget.core.WidgetLanguage
@@ -24,6 +25,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import kotlin.math.roundToInt
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -161,15 +164,89 @@ class WidgetViewsTest {
         fun sunrise(): String {
             val views = WidgetViews(localized, 1, LocalDate.of(2026, 12, 5), ZoneId.of("America/New_York"),
                 WidgetLanguage.ZH, WidgetOptions(WeekStart.SUNDAY, false, false),
-                info.zhuoyin.calendarwidget.core.Coordinates(40.7128, -74.006), lazy { DeviceAgenda.PermissionNeeded })
-            return views.forOptions(reported(SizeF(110f, 110f))).apply(phone, FrameLayout(phone))
-                .findViewById<TextView>(R.id.sunrise_time).text.toString()
+                Coordinates(40.7128, -74.006), lazy { DeviceAgenda.PermissionNeeded })
+            val widget = views.forOptions(reported(SizeF(110f, 110f))).apply(phone, FrameLayout(phone))
+            val row = widget.findViewById<View>(R.id.sun_row).visibility == View.VISIBLE
+            return widget.findViewById<TextView>(if (row) R.id.sunrise_time else R.id.stack_sunrise_time).text.toString()
         }
         val setting = android.provider.Settings.System.TIME_12_24
         android.provider.Settings.System.putString(phone.contentResolver, setting, null)
         assertTrue(sunrise().contains("上午"))
         android.provider.Settings.System.putString(phone.contentResolver, setting, "24")
         assertEquals("07:04", sunrise())
+    }
+
+    private fun assertSunHeader(width: Int, height: Int, language: WidgetLanguage, clock: String,
+                                expectRow: Boolean, date: LocalDate = LocalDate.of(2026, 12, 5)): View {
+        val context: Context = RuntimeEnvironment.getApplication()
+        android.provider.Settings.System.putString(context.contentResolver, android.provider.Settings.System.TIME_12_24, clock)
+        val render = WidgetViews(context.localized(language), 1, date, ZoneId.of("America/New_York"), language,
+            WidgetOptions(WeekStart.SUNDAY, false, false), Coordinates(40.7128, -74.006),
+            lazy { DeviceAgenda.PermissionNeeded })
+        val bounds = reported(SizeF(width.toFloat(), height.toFloat())).apply {
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, width)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, height)
+        }
+        val widget = render.forOptions(bounds).apply(context, FrameLayout(context))
+        val density = context.resources.displayMetrics.density
+        val w = (width * density).roundToInt()
+        val h = (height * density).roundToInt()
+        widget.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
+        widget.layout(0, 0, w, h)
+
+        assertEquals("$width × $height $language $clock", if (expectRow) View.VISIBLE else View.GONE,
+            widget.findViewById<View>(R.id.sun_row).visibility)
+        assertEquals(if (expectRow) View.GONE else View.VISIBLE, widget.findViewById<View>(R.id.sun_stack).visibility)
+        val month = widget.findViewById<TextView>(R.id.month_label)
+        assertEquals(language.month(date.month), month.text.toString())
+        assertTrue(month.right < widget.findViewById<View>(R.id.sun_box).left)
+        val rise = widget.findViewById<TextView>(if (expectRow) R.id.sunrise_time else R.id.stack_sunrise_time)
+        val set = widget.findViewById<TextView>(if (expectRow) R.id.sunset_time else R.id.stack_sunset_time)
+        for (label in listOf(month, rise, set)) {
+            assertTrue(label.text.isNotEmpty())
+            assertEquals(label.text.length, label.layout.getLineVisibleEnd(0))
+            assertTrue("${label.text} exceeds ${label.width}px", label.layout.getLineWidth(0) <= label.width)
+        }
+        if (expectRow) {
+            assertEquals(rise.top, set.top)
+            assertTrue(rise.right < widget.findViewById<View>(R.id.sunset_icon).left)
+        }
+        return widget
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "en-rUS-420dpi")
+    fun fullEnglishMonthAndTwelveHourTimesChooseRowOrStackByPaneWidth() {
+        assertSunHeader(344, 352, WidgetLanguage.EN, "12", true)
+        assertSunHeader(250, 250, WidgetLanguage.EN, "12", false)
+        assertSunHeader(104, 112, WidgetLanguage.EN, "12", false)
+        assertSunHeader(250, 250, WidgetLanguage.EN, "12", false, LocalDate.of(2026, 5, 5))
+        assertSunHeader(320, 150, WidgetLanguage.EN, "12", true)
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "en-rUS-420dpi")
+    fun compactChineseRowGrowsWhenSpaceAllows() {
+        assertSunHeader(110, 110, WidgetLanguage.ZH, "12", false)
+        val tight = assertSunHeader(102, 112, WidgetLanguage.ZH, "24", true)
+        val compact = assertSunHeader(110, 110, WidgetLanguage.ZH, "24", true)
+        val roomy = assertSunHeader(150, 140, WidgetLanguage.ZH, "24", true)
+        fun pairGap(widget: View) = (widget.findViewById<View>(R.id.sunset_icon).layoutParams as LinearLayout.LayoutParams).marginStart
+        assertTrue(pairGap(tight) < pairGap(compact))
+        val density = compact.resources.displayMetrics.density
+        assertEquals(7f * density, compact.findViewById<TextView>(R.id.sunrise_time).textSize, .01f)
+        assertEquals(9.5f * density, roomy.findViewById<TextView>(R.id.sunrise_time).textSize, .01f)
+        assertTrue(roomy.findViewById<View>(R.id.sunrise_icon).width > compact.findViewById<View>(R.id.sunrise_icon).width)
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [30], qualifiers = "en-rUS-420dpi")
+    fun legacyRowUsesTheXmlIconAndStandardSpacingAtMinimumType() {
+        assertSunHeader(104, 112, WidgetLanguage.EN, "12", false)
+        val widget = assertSunHeader(344, 352, WidgetLanguage.EN, "24", true)
+        val density = widget.resources.displayMetrics.density
+        assertEquals(15f * density, widget.findViewById<TextView>(R.id.sunrise_time).textSize, .01f)
+        val icon = widget.findViewById<View>(R.id.sunset_icon)
+        assertEquals((19.5f * density).roundToInt(), icon.width)
+        assertEquals((14 * density).roundToInt(), (icon.layoutParams as LinearLayout.LayoutParams).marginStart)
     }
 
     private fun square(date: LocalDate, hideSun: Boolean, hideLunar: Boolean): View {
@@ -193,6 +270,9 @@ class WidgetViewsTest {
         assertEquals("SEPTEMBER", month.text.toString())
         assertEquals(View.GONE, hidden.findViewById<View>(R.id.sun_box).visibility)
         assertEquals(View.GONE, hidden.findViewById<View>(R.id.location_hint).visibility)
+        assertEquals(View.GONE, hidden.findViewById<View>(R.id.sun_row).visibility)
+        assertEquals(View.GONE, hidden.findViewById<View>(R.id.sun_stack).visibility)
+        assertEquals(View.VISIBLE, month.visibility)
         assertEquals(header.width - header.paddingLeft - header.paddingRight, month.width)
         assertTrue(month.width > visible.width)
         assertEquals((visible.parent as View).height, header.height)

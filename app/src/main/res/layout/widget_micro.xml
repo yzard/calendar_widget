@@ -19,22 +19,36 @@
                 android:maxLines="2" android:gravity="end"
                 android:text="@string/set_location_short" android:layout_marginEnd="2.5dp"
                 android:textColor="@color/cw_lunar" android:textSize="5.5dp" />
-            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+            <LinearLayout android:id="@+id/sun_row" android:layout_width="wrap_content"
+                android:layout_height="13dp" android:gravity="center_vertical"
+                android:baselineAligned="false" android:visibility="gone">
+                <ImageView android:id="@+id/sunrise_icon"
+                    android:layout_width="8dp" android:layout_height="8dp"
+                    android:src="@drawable/ic_sunrise" android:contentDescription="@string/sunrise" />
+                <TextView android:id="@+id/sunrise_time" style="@style/WidgetText"
+                    android:layout_marginStart="1dp" android:textSize="6.5dp" android:fontFamily="sans-serif-medium" />
+                <ImageView android:id="@+id/sunset_icon"
+                    android:layout_width="8dp" android:layout_height="8dp" android:layout_marginStart="3dp"
+                    android:src="@drawable/ic_sunset" android:contentDescription="@string/sunset" />
+                <TextView android:id="@+id/sunset_time" style="@style/WidgetText"
+                    android:layout_marginStart="1dp" android:textSize="6.5dp" android:fontFamily="sans-serif-medium" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/sun_stack" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:gravity="end" android:orientation="vertical">
                 <LinearLayout
                     android:layout_width="wrap_content" android:layout_height="6.5dp"
                     android:gravity="center_vertical">
                     <ImageView android:layout_width="7dp" android:layout_height="7dp"
-                        android:id="@+id/sunrise_icon" android:src="@drawable/ic_sunrise" android:contentDescription="@string/sunrise" />
-                    <TextView android:id="@+id/sunrise_time" style="@style/WidgetText"
+                        android:id="@+id/stack_sunrise_icon" android:src="@drawable/ic_sunrise" android:contentDescription="@string/sunrise" />
+                    <TextView android:id="@+id/stack_sunrise_time" style="@style/WidgetText"
                         android:layout_marginStart="1dp" android:textSize="6.5dp" android:fontFamily="sans-serif-medium" />
                 </LinearLayout>
                 <LinearLayout
                     android:layout_width="wrap_content" android:layout_height="6.5dp"
                     android:gravity="center_vertical">
                     <ImageView android:layout_width="7dp" android:layout_height="7dp"
-                        android:id="@+id/sunset_icon" android:src="@drawable/ic_sunset" android:contentDescription="@string/sunset" />
-                    <TextView android:id="@+id/sunset_time" style="@style/WidgetText"
+                        android:id="@+id/stack_sunset_icon" android:src="@drawable/ic_sunset" android:contentDescription="@string/sunset" />
+                    <TextView android:id="@+id/stack_sunset_time" style="@style/WidgetText"
                         android:layout_marginStart="1dp" android:textSize="6.5dp" android:fontFamily="sans-serif-medium" />
                 </LinearLayout>
             </LinearLayout>
