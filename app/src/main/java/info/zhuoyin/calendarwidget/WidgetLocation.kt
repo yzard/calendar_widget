@@ -84,7 +84,11 @@ internal object WidgetLocation {
 
     @SuppressLint("MissingPermission")
     fun subscribe(context: Context) {
-        if (!backgroundAllowed(context) || MonthWidget.ids(context).isEmpty()) return
+        if (MonthWidget.ids(context).none { !WidgetOptions.read(context, it).hideSun }) {
+            unsubscribe(context)
+            return
+        }
+        if (!backgroundAllowed(context)) return
         val manager = context.getSystemService(LocationManager::class.java)
         try {
             manager.requestLocationUpdates(LocationManager.PASSIVE_PROVIDER, 60_000L, 1_000f, pending(context))

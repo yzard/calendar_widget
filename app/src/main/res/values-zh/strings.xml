@@ -29,13 +29,21 @@
     <string name="location_missing">允许访问大致位置，即可显示当地的日出日落时间。</string>
     <string name="location_searching">正在获取位置。请确认设备已开启定位。</string>
     <string name="location_cached">日出日落时间按上次保存的位置计算。</string>
-    <string name="use_location">使用设备位置</string>
-    <string name="app_permissions">打开应用权限设置</string>
     <string name="background_location">如需在出行时自动更新日出日落时间，请将位置权限设为“始终允许”。</string>
-    <string name="this_widget">此设置仅适用于当前小组件。</string>
-    <string name="all_widgets">此设置适用于所有现有和新添加的小组件。</string>
     <string name="save">保存</string>
     <string name="agenda_settings">今日日程</string>
     <string name="agenda_explain">允许日历小组件读取已同步到此设备的日程。宽版小组件会在月历旁显示今日日程。</string>
     <string name="agenda_on">已开启日历权限</string>
+    <string name="language">语言</string>
+    <string name="language_hint">用于所有小组件和本页面，不会更改手机的系统语言。</string>
+    <string name="location_button">位置权限</string>
+    <string name="hide_sun">隐藏日出日落</string>
+    <string name="hide_lunar">隐藏农历日期</string>
+    <string name="hide_lunar_hint">只显示公历日期，数字更大。</string>
+    <string name="calendar_button">日历权限</string>
+    <string name="agenda_allow_short">允许</string>
+    <string name="agenda_permission_first_line">查看今日</string>
+    <string name="agenda_date_format">%1$s %2$d日</string>
+    <string name="settings_scope_this">以下设置仅适用于此小组件。</string>
+    <string name="settings_scope_all">以下设置适用于所有现有和新添加的小组件。</string>
 </resources>

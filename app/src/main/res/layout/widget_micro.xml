@@ -9,10 +9,11 @@
     android:paddingHorizontal="4dp" android:paddingTop="4dp" android:paddingBottom="3dp">
     <LinearLayout android:layout_width="match_parent" android:layout_height="13dp"
         android:paddingHorizontal="1dp" android:baselineAligned="false">
-        <TextView android:id="@+id/month_label" style="@style/WidgetText"
+        <TextView android:id="@+id/month_label" android:layout_height="match_parent"
+            android:gravity="start|center_vertical" style="@style/WidgetText"
             android:layout_width="0dp" android:layout_weight="1"
             android:textSize="10dp" android:textStyle="bold" />
-        <LinearLayout android:id="@+id/sun_box" android:layout_width="wrap_content"
+        <LinearLayout android:id="@+id/sun_box" android:layout_marginStart="2dp" android:layout_width="wrap_content"
             android:layout_height="wrap_content" android:gravity="center_vertical">
             <TextView android:id="@+id/location_hint" style="@style/WidgetText"
                 android:maxLines="2" android:gravity="end"
@@ -24,7 +25,7 @@
                     android:layout_width="wrap_content" android:layout_height="6.5dp"
                     android:gravity="center_vertical">
                     <ImageView android:layout_width="7dp" android:layout_height="7dp"
-                        android:src="@drawable/ic_sunrise" android:contentDescription="@string/sunrise" />
+                        android:id="@+id/sunrise_icon" android:src="@drawable/ic_sunrise" android:contentDescription="@string/sunrise" />
                     <TextView android:id="@+id/sunrise_time" style="@style/WidgetText"
                         android:layout_marginStart="1dp" android:textSize="6.5dp" android:fontFamily="sans-serif-medium" />
                 </LinearLayout>
@@ -32,7 +33,7 @@
                     android:layout_width="wrap_content" android:layout_height="6.5dp"
                     android:gravity="center_vertical">
                     <ImageView android:layout_width="7dp" android:layout_height="7dp"
-                        android:src="@drawable/ic_sunset" android:contentDescription="@string/sunset" />
+                        android:id="@+id/sunset_icon" android:src="@drawable/ic_sunset" android:contentDescription="@string/sunset" />
                     <TextView android:id="@+id/sunset_time" style="@style/WidgetText"
                         android:layout_marginStart="1dp" android:textSize="6.5dp" android:fontFamily="sans-serif-medium" />
                 </LinearLayout>
@@ -41,13 +42,13 @@
     </LinearLayout>
     <LinearLayout android:layout_width="match_parent" android:layout_height="7dp"
         android:layout_marginBottom="0dp">
-        <TextView android:id="@+id/wd0" style="@style/WidgetText.Weekday" android:textSize="6dp" />
-        <TextView android:id="@+id/wd1" style="@style/WidgetText.Weekday" android:textSize="6dp" />
-        <TextView android:id="@+id/wd2" style="@style/WidgetText.Weekday" android:textSize="6dp" />
-        <TextView android:id="@+id/wd3" style="@style/WidgetText.Weekday" android:textSize="6dp" />
-        <TextView android:id="@+id/wd4" style="@style/WidgetText.Weekday" android:textSize="6dp" />
-        <TextView android:id="@+id/wd5" style="@style/WidgetText.Weekday" android:textSize="6dp" />
-        <TextView android:id="@+id/wd6" style="@style/WidgetText.Weekday" android:textSize="6dp" />
+        <TextView android:id="@+id/wd0" style="@style/WidgetText.Weekday.Compact" android:textSize="6dp" />
+        <TextView android:id="@+id/wd1" style="@style/WidgetText.Weekday.Compact" android:textSize="6dp" />
+        <TextView android:id="@+id/wd2" style="@style/WidgetText.Weekday.Compact" android:textSize="6dp" />
+        <TextView android:id="@+id/wd3" style="@style/WidgetText.Weekday.Compact" android:textSize="6dp" />
+        <TextView android:id="@+id/wd4" style="@style/WidgetText.Weekday.Compact" android:textSize="6dp" />
+        <TextView android:id="@+id/wd5" style="@style/WidgetText.Weekday.Compact" android:textSize="6dp" />
+        <TextView android:id="@+id/wd6" style="@style/WidgetText.Weekday.Compact" android:textSize="6dp" />
     </LinearLayout>
     <include layout="@layout/widget_grid" />
 </LinearLayout>

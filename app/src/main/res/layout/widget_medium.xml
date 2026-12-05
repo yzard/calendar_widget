@@ -9,10 +9,11 @@
     android:paddingHorizontal="12dp" android:paddingTop="14dp" android:paddingBottom="10dp">
     <LinearLayout android:layout_width="match_parent" android:layout_height="44dp"
         android:paddingHorizontal="4dp">
-        <TextView android:id="@+id/month_label" style="@style/WidgetText"
+        <TextView android:id="@+id/month_label" android:layout_height="match_parent"
+            android:gravity="start|center_vertical" style="@style/WidgetText"
             android:layout_width="0dp" android:layout_weight="1"
             android:textSize="30dp" android:textStyle="bold" />
-        <LinearLayout android:id="@+id/sun_box" android:layout_width="wrap_content"
+        <LinearLayout android:id="@+id/sun_box" android:layout_marginStart="8dp" android:layout_width="wrap_content"
             android:layout_height="wrap_content" android:gravity="center_vertical">
             <TextView android:id="@+id/location_hint" style="@style/WidgetText"
                 android:text="@string/set_location" android:layout_marginEnd="4dp"
@@ -23,7 +24,7 @@
                     android:layout_width="wrap_content" android:layout_height="wrap_content"
                     android:layout_marginTop="0dp" android:gravity="center_vertical">
                     <ImageView android:layout_width="16dp" android:layout_height="16dp"
-                        android:src="@drawable/ic_sunrise" android:contentDescription="@string/sunrise" />
+                        android:id="@+id/sunrise_icon" android:src="@drawable/ic_sunrise" android:contentDescription="@string/sunrise" />
                     <TextView android:id="@+id/sunrise_time" style="@style/WidgetText"
                         android:layout_marginStart="4dp" android:textSize="13dp" android:fontFamily="sans-serif-medium" />
                 </LinearLayout>
@@ -31,7 +32,7 @@
                     android:layout_width="wrap_content" android:layout_height="wrap_content"
                     android:layout_marginTop="2dp" android:gravity="center_vertical">
                     <ImageView android:layout_width="16dp" android:layout_height="16dp"
-                        android:src="@drawable/ic_sunset" android:contentDescription="@string/sunset" />
+                        android:id="@+id/sunset_icon" android:src="@drawable/ic_sunset" android:contentDescription="@string/sunset" />
                     <TextView android:id="@+id/sunset_time" style="@style/WidgetText"
                         android:layout_marginStart="4dp" android:textSize="13dp" android:fontFamily="sans-serif-medium" />
                 </LinearLayout>

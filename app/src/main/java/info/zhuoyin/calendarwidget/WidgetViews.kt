@@ -14,6 +14,8 @@ import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import info.zhuoyin.calendarwidget.core.*
+import java.text.SimpleDateFormat
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -35,13 +37,18 @@ internal class WidgetViews(
     id: Int,
     private val today: LocalDate,
     zone: ZoneId,
-    first: WeekStart,
+    private val language: WidgetLanguage,
+    private val options: WidgetOptions,
     private val location: Coordinates?,
     private val agenda: Lazy<DeviceAgenda>,
 ) {
-    private val grid = MonthGrid.create(today, first, lunar)
+    private val grid = MonthGrid.create(today, options.week, language, lunar)
     private val times = location?.let { SolarTimes.calculate(today, zone, it) }
-    private val clock = DateFormat.getTimeFormat(context).apply { timeZone = java.util.TimeZone.getTimeZone(zone) }
+    // When the phone uses its locale default, switching widget language must preserve its hour cycle.
+    private val clock = SimpleDateFormat(DateFormat.getBestDateTimePattern(language.locale,
+        if (DateFormat.is24HourFormat(context.applicationContext)) "Hm" else "hm"), language.locale).apply {
+        timeZone = java.util.TimeZone.getTimeZone(zone)
+    }
     private val calendarTap = PendingIntent.getActivity(context, 0,
         Intent(context, OpenCalendarActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
     private val settingsTap = PendingIntent.getActivity(context, id,
@@ -91,19 +98,18 @@ internal class WidgetViews(
             view.setInt(R.id.month_pane, "setBackgroundResource", 0)
             view.setViewPadding(R.id.month_pane, 0, 0, 0, 0)
             AgendaViews(context, clock).bind(view, split, today, lunar.convert(today).fullLabel,
-                available - paneWidth, height, size.sidePadding, agenda.value)
+                available - paneWidth, height, size.sidePadding, agenda.value, language, options.hideLunar)
         }
-        val metrics = CellMetrics(size, monthWidth, height, grid.weeks.size)
+        val metrics = CellMetrics(size, monthWidth, height, grid.weeks.size, options.hideLunar)
         view.setOnClickPendingIntent(android.R.id.background, calendarTap)
         view.setOnClickPendingIntent(R.id.sun_box, if (location == null) settingsTap else calendarTap)
-        view.setViewVisibility(R.id.location_hint, if (location == null) View.VISIBLE else View.GONE)
-        view.setTextViewText(R.id.month_label, grid.title)
+        fun sunText(instant: Instant?) = instant?.let { clock.format(Date.from(it.plusSeconds(30))) }
+            ?: context.getString(R.string.unavailable)
+        bindMonthHeader(view, context, size, monthWidth, grid, language, options.hideSun, location == null,
+            sunText(times?.sunrise), sunText(times?.sunset))
         for ((id, instant) in listOf(R.id.sunrise_time to times?.sunrise, R.id.sunset_time to times?.sunset)) {
-            val text = instant?.let { clock.format(Date.from(it.plusSeconds(30))) } ?: context.getString(R.string.unavailable)
-            view.setTextViewText(id, text)
             view.setTextColor(id, context.getColor(if (instant == null) R.color.cw_lunar else R.color.cw_text))
         }
-        grid.headers.forEachIndexed { index, day -> view.setTextViewText(headers[index], day) }
         for ((index, row) in rows.withIndex()) {
             view.removeAllViews(row)
             val week = grid.weeks.getOrNull(index)
@@ -130,9 +136,9 @@ internal class WidgetViews(
             if (size.compact) {
                 // Leave the entire text stack available when a six-row month fills the cell.
                 val density = context.resources.displayMetrics.density
-                val textWidth = maxOf(metrics.number * 1.2f, lunarSize * label.length)
+                val textWidth = if (options.hideLunar) metrics.number * 1.18f else maxOf(metrics.number * 1.2f, lunarSize * label.length)
                 val side = ((metrics.innerWidth - textWidth) / 2).coerceIn(0f, 1f)
-                val textHeight = 1.17f * (metrics.number + lunarSize) - .75f
+                val textHeight = if (options.hideLunar) 1.17f * metrics.number else 1.17f * (metrics.number + lunarSize) - .75f
                 val vertical = ((metrics.innerHeight - textHeight) / 2).coerceIn(0f, .5f)
                 val px = (side * density).toInt()
                 val py = (vertical * density).toInt()
@@ -140,6 +146,7 @@ internal class WidgetViews(
             }
         }
         view.setTextViewText(R.id.cell_num, day.date.dayOfMonth.toString())
+        view.setViewVisibility(R.id.cell_lunar, if (options.hideLunar) View.GONE else View.VISIBLE)
         view.setTextViewText(R.id.cell_lunar, label)
         view.setTextColor(R.id.cell_num, context.getColor(numberColor))
         view.setTextColor(R.id.cell_lunar, context.getColor(lunarColor))
@@ -155,6 +162,5 @@ internal class WidgetViews(
         private val fallbackSizes = listOf(SizeF(96f, 96f), SizeF(110f, 110f), SizeF(180f, 110f),
             SizeF(110f, 180f), SizeF(230f, 100f), SizeF(180f, 180f), SizeF(250f, 250f), SizeF(320f, 320f))
         private val rows = intArrayOf(R.id.row0, R.id.row1, R.id.row2, R.id.row3, R.id.row4, R.id.row5)
-        private val headers = intArrayOf(R.id.wd0, R.id.wd1, R.id.wd2, R.id.wd3, R.id.wd4, R.id.wd5, R.id.wd6)
     }
 }

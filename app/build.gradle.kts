@@ -15,6 +15,9 @@ android {
         versionName = "1.0"
     }
 
+    // Both widget languages must be available offline after installation.
+    bundle.language.enableSplit = false
+
     testOptions.unitTests.isIncludeAndroidResources = true
 
     compileOptions {

@@ -5,8 +5,10 @@ import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.provider.CalendarContract
+import android.text.Layout
 import android.text.SpannableString
 import android.text.Spanned
+import android.text.style.AlignmentSpan
 import android.text.style.ForegroundColorSpan
 import android.util.TypedValue.COMPLEX_UNIT_DIP
 import android.view.View
@@ -14,9 +16,9 @@ import android.widget.RemoteViews
 import info.zhuoyin.calendarwidget.core.AgendaItem
 import info.zhuoyin.calendarwidget.core.AgendaPage
 import info.zhuoyin.calendarwidget.core.AgendaTime
+import info.zhuoyin.calendarwidget.core.WidgetLanguage
 import java.text.DateFormat
 import java.time.LocalDate
-import java.time.format.TextStyle
 import java.util.Date
 import kotlin.math.roundToInt
 
@@ -27,10 +29,10 @@ internal class AgendaViews(private val context: Context, private val clock: Date
         setViewVisibility(id, if (visible) View.VISIBLE else View.GONE)
 
     fun bind(view: RemoteViews, split: SplitLayout, day: LocalDate, lunar: String, agendaWidth: Float,
-        height: Float, padTop: Int, agenda: DeviceAgenda) = with(view) {
-        val locale = context.resources.configuration.locales[0]
-        val weekday = day.dayOfWeek.getDisplayName(TextStyle.SHORT, locale).uppercase(locale)
-        val date = SpannableString("$weekday ${day.dayOfMonth}").apply {
+        height: Float, padTop: Int, agenda: DeviceAgenda, language: WidgetLanguage, hideLunar: Boolean) = with(view) {
+        val dayLabel = language.weekday(day.dayOfWeek)
+        val weekday = if (language == WidgetLanguage.ZH) "周$dayLabel" else dayLabel
+        val date = SpannableString(context.getString(R.string.agenda_date_format, weekday, day.dayOfMonth)).apply {
             setSpan(ForegroundColorSpan(context.getColor(R.color.cw_today_bg)), 0, weekday.length,
                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
@@ -41,7 +43,7 @@ internal class AgendaViews(private val context: Context, private val clock: Date
         setViewPadding(R.id.agenda_header, 0, 0, 0, px(split.gap))
         setTextViewText(R.id.agenda_lunar, lunar)
         textSize(R.id.agenda_lunar, split.lunarText)
-        show(R.id.agenda_lunar, agendaWidth >= 110)
+        show(R.id.agenda_lunar, !hideLunar && agendaWidth >= 110)
         val tap = when (agenda) {
             DeviceAgenda.PermissionNeeded -> Intent(context, SettingsActivity::class.java)
                 .setAction(SettingsActivity.REQUEST_CALENDAR).putExtra(SettingsActivity.REQUEST_CALENDAR, true)
@@ -63,10 +65,10 @@ internal class AgendaViews(private val context: Context, private val clock: Date
             setInt(R.id.agenda_more, "setHeight", px(split.moreHeight.toFloat()))
             setViewPadding(R.id.agenda_more, px(split.timeInset), 0, 0, 0)
         }
-        if (items.isEmpty()) bindEmpty(view, split, agenda)
+        if (items.isEmpty()) bindEmpty(view, split, agenda, agendaWidth)
     }
 
-    private fun bindEmpty(view: RemoteViews, split: SplitLayout, agenda: DeviceAgenda) = with(view) {
+    private fun bindEmpty(view: RemoteViews, split: SplitLayout, agenda: DeviceAgenda, width: Float) = with(view) {
         val primary = when (agenda) {
             DeviceAgenda.PermissionNeeded -> R.string.agenda_permission
             DeviceAgenda.NoCalendars -> R.string.agenda_no_calendars
@@ -78,16 +80,33 @@ internal class AgendaViews(private val context: Context, private val clock: Date
             DeviceAgenda.NoCalendars -> R.string.agenda_sync
             else -> null
         }
-        setTextViewText(R.id.agenda_primary, context.getString(primary))
+        val permission = agenda == DeviceAgenda.PermissionNeeded
+        fun label(id: Int) = SpannableString(context.getString(id)).apply {
+            if (!permission) setSpan(AlignmentSpan.Standard(Layout.Alignment.ALIGN_CENTER), 0, length,
+                Spanned.SPAN_PARAGRAPH)
+        }
+        setTextViewText(R.id.agenda_primary, label(primary))
         setTextColor(R.id.agenda_primary, context.getColor(if (agenda is DeviceAgenda.Events) R.color.cw_lunar else R.color.cw_text))
         textSize(R.id.agenda_primary, split.primaryText)
         setViewPadding(R.id.agenda_empty, 0, 0, 0, px(split.header / 2f))
         show(R.id.agenda_secondary, hint != null)
         if (hint != null) {
-            setTextViewText(R.id.agenda_secondary, context.getString(hint))
+            setTextViewText(R.id.agenda_secondary, label(hint))
             textSize(R.id.agenda_secondary, split.secondaryText)
         }
         show(R.id.agenda_chip, agenda == DeviceAgenda.PermissionNeeded)
+        val gap = when (split) {
+            SplitLayout.MICRO -> 3.5f
+            SplitLayout.TINY -> 4f
+            SplitLayout.SMALL -> 6f
+        }
+        setViewPadding(R.id.agenda_primary, 0, 0, if (permission) px(gap) else 0, 0)
+        val full = context.getString(R.string.agenda_allow)
+        val column = width - gap - split.chipHeight - textWidth(full, split.chipText, mediumFace)
+        val firstLine = context.getString(R.string.agenda_permission_first_line)
+        val chip = if (textWidth(firstLine, split.primaryText, mediumFace) <= column) full
+            else context.getString(R.string.agenda_allow_short)
+        setTextViewText(R.id.agenda_chip, chip)
         textSize(R.id.agenda_chip, split.chipText)
         setInt(R.id.agenda_chip, "setHeight", px(split.chipHeight.toFloat()))
         val inset = px(split.chipHeight / 2f)

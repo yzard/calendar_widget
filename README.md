@@ -2,14 +2,14 @@
 
 Calendar Widget shows the current month, Chinese lunar dates, and local sunrise and sunset on an Android home screen. It supports Android 8.0 (API 26) and later. The app calculates lunar dates and sun times offline. A wide, short widget also shows today’s events from the device calendar.
 
-The widget starts at 4×4 home-screen cells. It can shrink to 2×2 or grow in either direction. All sizes show the month, sun times, weekdays, dates, lunar labels, red weekends, and today’s highlight.
+The widget starts at 4×4 home-screen cells. It can shrink to 2×2 or grow in either direction. Each size shows the full month name, weekday headings, red weekends, and today’s highlight. You can hide sun times and lunar dates independently.
 
 | Android 15 profile | 2×2 month | 2×4 split at the design size | 2×4 split in Launcher3 landscape | 4×4 month |
 |---|---|---|---|---|
-| Cover, 420 dpi | [Cover 2×2](docs/screenshots/cover-2x2.png) | [236×112 dp](docs/screenshots/cover-2x4.png) | [Cover 2×4](docs/screenshots/cover-2x4-launcher.png) | [Cover 4×4](docs/screenshots/cover-4x4.png) |
-| Inner, 360 dpi | [Inner 2×2](docs/screenshots/inner-2x2.png) | [330×140 dp](docs/screenshots/inner-2x4.png) | [Inner 2×4](docs/screenshots/inner-2x4-launcher.png) | [Inner 4×4](docs/screenshots/inner-4x4.png) |
+| Cover, 420 dpi | [Cover 2×2](docs/screenshots/lunar-after-cover-2x2-en.png) | [236×112 dp](docs/screenshots/cover-2x4.png) | [Cover 2×4](docs/screenshots/cover-2x4-launcher.png) | [Cover 4×4](docs/screenshots/cover-4x4.png) |
+| Inner, 360 dpi | [Inner 2×2](docs/screenshots/lunar-after-inner-2x2-en.png) | [330×140 dp](docs/screenshots/inner-2x4.png) | [Inner 2×4](docs/screenshots/inner-2x4-launcher.png) | [Inner 4×4](docs/screenshots/inner-4x4.png) |
 
-The captures show December 5, 2026 on two emulators with a simulated New York location. An Android widget host supplied the exact design sizes.
+The captures show December 5, 2026 on two emulators with a simulated New York location. Launcher3 supplied the home-screen placements. A separate Android widget host supplied the exact design sizes. The split and 4×4 images in this table show the earlier design.
 
 ## Build and install
 
@@ -56,19 +56,28 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 1. Touch and hold an empty area on the home screen.
 2. Open **Widgets** and add **Calendar Widget**.
-3. Choose Sunday, Monday, or Saturday as the first day of the week. Sunday is the initial choice.
-4. To show sunrise and sunset, tap **Use device location** and choose a permission level.
+3. Use the First day of the week dropdown to select Sunday, Monday, or Saturday. Sunday is the default.
+4. For local sun times, tap Location. In Android app details, choose Permissions, then Location.
 5. Tap **Save** to place the 4×4 widget.
 6. Touch and hold the widget until the resize handles appear.
 7. Drag the top or bottom handle inward until the widget spans two rows.
 8. For a 2×2 month, shrink the width to two columns. For a 2×4 placement, keep four columns.
 9. Tap outside the widget to finish.
 
-The add screen saves the week start for that widget. Launchers that support widget reconfiguration can reopen this screen. Opening Calendar Widget from the app drawer and tapping **Save** applies the choice to all widgets and sets the default for new ones.
+Select English or 中文 in the Language dropdown to preview the settings screen in that language. Save applies the language to this screen and all widgets. Back discards the preview. Before the first save, a Chinese system locale selects 中文. Other system locales select English.
 
-Tap the calendar grid to open the current date in Google Calendar. If Google Calendar cannot handle the request, the widget tries other installed calendar apps. Google Calendar can reopen its last view. To see the month on your next tap, leave Google Calendar in Month view. [Month-view behavior on the Z Fold 8](docs/calendar_month_view.md)
+English shows full month names such as DECEMBER and three-letter headings such as MON. Chinese shows 十二月 and weekday headings such as 一. The first column follows the selected week start. The agenda and app permission explanations use the selected language. Lunar dates use Chinese characters in both languages.
 
-With a Chinese system language, the agenda, settings, permission explanations, and widget description use Simplified Chinese. English is the default. The month grid always uses English month and weekday abbreviations, such as DEC and Su.
+Hide sunrise and sunset gives the month name the full header width. Hide lunar dates removes the lunar labels and enlarges the Gregorian numbers. During widget setup or reconfiguration, these switches and the week start apply to that widget. Saving from the app drawer applies them to all current and future widgets.
+
+| Feature | Emulator screenshots |
+|---|---|
+| Settings | [English](docs/screenshots/settings-cover-en.png) · [中文](docs/screenshots/settings-cover-zh.png) |
+| Language at 2×2 | [DECEMBER](docs/screenshots/lunar-after-cover-2x2-en.png) · [十二月, Monday first](docs/screenshots/widget-cover-2x2-zh.png) |
+| Hide options at 110 dp | [Sun times hidden](docs/screenshots/widget-cover-110dp-zh-hidden-sun.png) · [Lunar dates hidden in a six-row month](docs/screenshots/widget-inner-110dp-en-hidden-lunar-six-rows.png) |
+| Calendar permission | [English](docs/screenshots/agenda-cover-236x112-denied-en.png) · [中文](docs/screenshots/agenda-cover-236x112-denied-zh.png) · [Short button at minimum width](docs/screenshots/agenda-cover-205x96-denied-en.png) |
+
+Tap the calendar grid to open the current date in Google Calendar. If Google Calendar cannot handle the request, the widget tries other installed calendar apps. Google Calendar has no stable public API to force Month view and can reopen its last view. [R2-01 device report](docs/calendar_month_view.md)
 
 ## Today’s events
 
@@ -92,9 +101,9 @@ Tap the compact agenda to open today in your calendar app. On a roomier split, t
 
 Approximate location is sufficient. Precise permission also permits GPS fixes. The app requests a fresh location while its settings screen is open. It saves the most recent coordinates in private app storage. Clearing the app data removes them.
 
-Without permission, the widget uses saved coordinates. Without a saved location, both times show `--:--`. Tap **Set location** beside the sun icons to reopen settings. The times follow the phone’s time zone and 12-hour or 24-hour clock.
+Without permission, the widget uses saved coordinates. Without a saved location, both times show `--:--`. Tap the sun times to reopen settings. The location hint appears when the month name leaves enough room. The times follow the phone’s time zone and 12-hour or 24-hour clock.
 
-For updates while traveling, open **Open app permissions** and select **Location → Allow all the time** if Android offers it. The widget then receives location fixes from other location clients. Travel updates depend on Android delivering a fix. Without background access, open the app to refresh the saved coordinates.
+For updates while traveling, tap Location in widget settings and select Permissions → Location → Allow all the time if Android offers it. The widget then receives location fixes from other location clients. Travel updates depend on Android delivering a fix. Without background access, open the app to refresh the saved coordinates.
 
 The widget schedules an inexact alarm for the next local midnight. Android can delay delivery during sleep. Date, time, time zone, locale, boot, and location events also refresh the widget. Granting calendar permission refreshes the agenda immediately. Android also requests a refresh every 30 minutes and can delay it during sleep.
 
@@ -122,4 +131,6 @@ On Android 12 and later, the app uses the launcher’s reported sizes. If the la
 
 At exactly 110×110 dp, a six-row month uses 4.56 dp lunar text. It measures about 12 pixels on the cover profile and 10 pixels on the inner profile. At that size, dense characters and dim adjacent-month dates are hard to read at a glance. Each lunar label stays on screen. Resizing outward makes it easier to read. Widget text uses dp so a larger system font setting cannot push a date off its row. [110 dp cover screenshot](docs/screenshots/cover-110dp.png) · [96 dp inner screenshot](docs/screenshots/inner-96dp.png)
 
-The build evidence records JVM tests, lint, APK hashes, and earlier emulator runs. The R2-01 note records the month tap on both Z Fold 8 screens. The Chinese interface and Android 8–11 launcher behavior still need device testing. [Build evidence](docs/build_evidence.txt) · [R2-01 device report](docs/calendar_month_view.md)
+The lunar palette increases contrast for weekdays, weekends, adjacent dates, and today. At 110 dp the five-row lunar size stays at 5.47 dp and the six-row size stays at 4.56 dp. [Cover before](docs/screenshots/lunar-before-cover-110dp.png) · [Cover after](docs/screenshots/lunar-after-cover-110dp-en.png) · [Inner before](docs/screenshots/lunar-before-inner-110dp.png) · [Inner after](docs/screenshots/lunar-after-inner-110dp-en.png)
+
+The build evidence records JVM tests, lint, APK hashes, and emulator runs. The R2-01 note records the month tap on both Z Fold 8 screens. The latest visual tests used Android 15 emulators. Physical Fold and Android 8–11 launcher testing remain open. [Build evidence](docs/build_evidence.txt) · [R2-01 device report](docs/calendar_month_view.md)

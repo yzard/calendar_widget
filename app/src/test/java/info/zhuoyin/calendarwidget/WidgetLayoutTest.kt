@@ -27,7 +27,7 @@ class WidgetLayoutTest {
         for ((width, height) in listOf(110 to 110, 100 to 98, 96 to 96, 180 to 110, 110 to 180)) {
             val w = width.toFloat()
             val h = height.toFloat()
-            val metrics = CellMetrics(LayoutSize.forBounds(w, h, 6), w, h, 6)
+            val metrics = CellMetrics(LayoutSize.forBounds(w, h, 6), w, h, 6, hideLunar = false)
             val lunar = metrics.lunarSize("十五")
             assertTrue(lunar >= 4.5f)
             assertTrue(3 * metrics.lunarSize("闰十月") <= metrics.innerWidth)

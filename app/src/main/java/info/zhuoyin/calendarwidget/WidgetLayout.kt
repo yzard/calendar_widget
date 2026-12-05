@@ -30,11 +30,22 @@ internal enum class LayoutSize(
     }
 }
 
-internal class CellMetrics(val size: LayoutSize, width: Float, height: Float, rows: Int) {
+internal class CellMetrics(val size: LayoutSize, width: Float, height: Float, rows: Int, hideLunar: Boolean) {
     val innerHeight = (height - size.reservedHeight) / rows - 2 * size.marginV
     val innerWidth = (width - 2 * size.sidePadding) / 7 - 2 * size.marginH
-    val number = minOf(innerHeight * (if (size.compact) .52f else .48f), innerWidth / 1.2f)
-        .coerceIn(6f, size.maxNumber)
+    val number = if (!hideLunar) {
+        minOf(innerHeight * (if (size.compact) .52f else .48f), innerWidth / 1.2f)
+            .coerceIn(6f, size.maxNumber)
+    } else if (size.compact) {
+        minOf(.75f * innerHeight, (innerWidth - 2f) / 1.18f, 13f).coerceAtLeast(6f)
+    } else {
+        val cap = when (size) {
+            LayoutSize.SMALL -> 18f
+            LayoutSize.MEDIUM -> 24f
+            else -> 30f
+        }
+        minOf(.60f * innerHeight, innerWidth / 1.2f, cap).coerceAtLeast(6f)
+    }
     private val lunar = minOf(innerHeight * (if (size.compact) .36f else .30f), innerWidth / 2.1f)
         .coerceIn(4.5f, size.maxLunar)
 

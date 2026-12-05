@@ -11,7 +11,6 @@ import android.location.Location
 import android.location.LocationManager
 import android.os.Bundle
 import info.zhuoyin.calendarwidget.core.AgendaDay
-import info.zhuoyin.calendarwidget.core.WeekStart
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.concurrent.Executors
@@ -29,8 +28,9 @@ class MonthWidget : AppWidgetProvider() {
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         val editor = preferences(context).edit()
-        appWidgetIds.forEach { editor.remove("week.$it") }
+        appWidgetIds.forEach { editor.remove("week.$it").remove("hideSun.$it").remove("hideLunar.$it") }
         editor.apply()
+        WidgetLocation.subscribe(context)
     }
 
     override fun onDisabled(context: Context) {
@@ -62,12 +62,6 @@ class MonthWidget : AppWidgetProvider() {
         fun ids(context: Context): IntArray = AppWidgetManager.getInstance(context)
             .getAppWidgetIds(ComponentName(context, MonthWidget::class.java))
 
-        fun weekStart(context: Context, id: Int): WeekStart {
-            val prefs = preferences(context)
-            val name = prefs.getString("week.$id", prefs.getString("defaultWeek", WeekStart.SUNDAY.name))
-            return WeekStart.entries.find { it.name == name } ?: WeekStart.SUNDAY
-        }
-
         private val updates = Executors.newSingleThreadExecutor()
 
         fun update(context: Context, ids: IntArray = ids(context), pending: PendingResult? = null) {
@@ -85,10 +79,14 @@ class MonthWidget : AppWidgetProvider() {
             val manager = AppWidgetManager.getInstance(context)
             val zone = ZoneId.systemDefault()
             val today = LocalDate.now(zone)
-            val location = WidgetLocation.latest(context)
+            val location = lazy { WidgetLocation.latest(context) }
+            val language = context.widgetLanguage()
+            val strings = context.localized(language)
             val agenda = lazy { DeviceAgenda.read(context, AgendaDay(today, zone)) }
             for (id in ids) {
-                val views = WidgetViews(context, id, today, zone, weekStart(context, id), location, agenda)
+                val options = WidgetOptions.read(context, id)
+                val views = WidgetViews(strings, id, today, zone, language, options,
+                    if (options.hideSun) null else location.value, agenda)
                 manager.updateAppWidget(id, views.forOptions(manager.getAppWidgetOptions(id)))
             }
         }

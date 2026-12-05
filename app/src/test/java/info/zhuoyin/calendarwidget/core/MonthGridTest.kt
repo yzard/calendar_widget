@@ -5,12 +5,23 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MonthGridTest {
-    private fun grid(date: String, start: WeekStart) = MonthGrid.create(LocalDate.parse(date), start, LunarTable)
+    private fun grid(date: String, start: WeekStart) = MonthGrid.create(LocalDate.parse(date), start, WidgetLanguage.EN, LunarTable)
 
-    @Test fun headersRotateInEnglish() {
-        assertEquals("Su Mo Tu We Th Fr Sa", WeekStart.SUNDAY.headers.joinToString(" "))
-        assertEquals("Mo Tu We Th Fr Sa Su", WeekStart.MONDAY.headers.joinToString(" "))
-        assertEquals("Sa Su Mo Tu We Th Fr", WeekStart.SATURDAY.headers.joinToString(" "))
+    @Test fun languageFormatsEveryMonthAndRotatesEachWeekStart() {
+        val english = "JANUARY FEBRUARY MARCH APRIL MAY JUNE JULY AUGUST SEPTEMBER OCTOBER NOVEMBER DECEMBER".split(' ')
+        val chinese = "一月 二月 三月 四月 五月 六月 七月 八月 九月 十月 十一月 十二月".split(' ')
+        for ((language, months) in listOf(WidgetLanguage.EN to english, WidgetLanguage.ZH to chinese)) {
+            for (month in 1..12) {
+                val date = LocalDate.of(2026, month, 1)
+                for (start in WeekStart.entries) {
+                    val weekdays = if (language == WidgetLanguage.EN) "MON TUE WED THU FRI SAT SUN".split(' ')
+                        else "一二三四五六日".map { it.toString() }
+                    val grid = MonthGrid.create(date, start, language, LunarTable)
+                    assertEquals(months[month - 1], grid.title)
+                    assertEquals(List(7) { weekdays[(start.day.ordinal + it) % 7] }, grid.headers)
+                }
+            }
+        }
     }
 
     @Test fun eachStartProducesFiveAndSixRowMonths() {
@@ -39,7 +50,7 @@ class MonthGridTest {
 
     @Test fun referenceGridSpansNewYear() {
         val month = grid("2026-12-05", WeekStart.SUNDAY)
-        assertEquals("DEC", month.title)
+        assertEquals("DECEMBER", month.title)
         val cells = month.weeks.flatten()
         assertEquals(LocalDate.of(2026, 11, 29), cells.first().date)
         assertEquals(LocalDate.of(2027, 1, 2), cells.last().date)

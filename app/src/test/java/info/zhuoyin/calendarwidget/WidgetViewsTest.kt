@@ -13,6 +13,7 @@ import info.zhuoyin.calendarwidget.core.AgendaTime
 import info.zhuoyin.calendarwidget.core.CalendarEvent
 import info.zhuoyin.calendarwidget.core.LunarTable
 import info.zhuoyin.calendarwidget.core.MonthGrid
+import info.zhuoyin.calendarwidget.core.WidgetLanguage
 import info.zhuoyin.calendarwidget.core.WeekStart
 import java.time.LocalDate
 import java.time.ZoneId
@@ -35,13 +36,14 @@ class WidgetViewsTest {
 
     private fun assertVisibleLabels(date: LocalDate, options: Bundle, rows: Int, expectedLayout: Int) {
         val context: Context = RuntimeEnvironment.getApplication()
-        val remote = WidgetViews(context, 1, date, ZoneId.of("UTC"), WeekStart.SUNDAY, null,
+        val remote = WidgetViews(context, 1, date, ZoneId.of("UTC"), WidgetLanguage.EN, WidgetOptions(WeekStart.SUNDAY, false, false), null,
             lazy { DeviceAgenda.PermissionNeeded }).forOptions(options)
         val widget = remote.apply(context, FrameLayout(context))
         val monthLabel = widget.findViewById<TextView>(R.id.month_label)
         val reference = android.view.LayoutInflater.from(context).inflate(expectedLayout, FrameLayout(context), false)
-        assertEquals(reference.findViewById<TextView>(R.id.month_label).textSize, monthLabel.textSize, 0f)
-        val grid = MonthGrid.create(date, WeekStart.SUNDAY, LunarTable)
+        assertEquals((reference.findViewById<View>(R.id.month_label).parent as View).layoutParams.height,
+            (monthLabel.parent as View).layoutParams.height)
+        val grid = MonthGrid.create(date, WeekStart.SUNDAY, WidgetLanguage.EN, LunarTable)
         assertEquals(rows, grid.weeks.size)
         val ids = listOf(R.id.row0, R.id.row1, R.id.row2, R.id.row3, R.id.row4, R.id.row5)
         for ((index, week) in grid.weeks.withIndex()) {
@@ -70,12 +72,14 @@ class WidgetViewsTest {
         assertVisibleLabels(LocalDate.of(2026, 12, 5), reported(SizeF(104f, 112f)), 5, R.layout.widget_tiny)
     }
 
-    @Test @Config(qualifiers = "zh-rCN")
-    fun chineseAgendaKeepsEnglishMonthAndWeekdayHeaders() {
+    @Test @Config(qualifiers = "en-rUS")
+    fun chinesePreferenceLocalizesAgendaAndHeadersOnAnEnglishSystem() {
         val context: Context = RuntimeEnvironment.getApplication()
+        MonthWidget.preferences(context).edit().putString("widgetLanguage", "zh").apply()
+        val language = context.widgetLanguage()
         fun render(agenda: DeviceAgenda): View {
-            val views = WidgetViews(context, 1, LocalDate.of(2026, 12, 5), ZoneId.of("UTC"),
-                WeekStart.SUNDAY, null, lazy { agenda })
+            val views = WidgetViews(context.localized(language), 1, LocalDate.of(2026, 12, 5), ZoneId.of("UTC"),
+                language, WidgetOptions(WeekStart.SUNDAY, false, false), null, lazy { agenda })
             return views.forOptions(reported(SizeF(250f, 110f))).apply(context, FrameLayout(context))
         }
         fun View.label(id: Int) = findViewById<TextView>(id).text.toString()
@@ -84,9 +88,11 @@ class WidgetViewsTest {
         assertEquals("查看今日日程", denied.label(R.id.agenda_primary))
         assertEquals("未开启日历权限", denied.label(R.id.agenda_secondary))
         assertEquals("允许访问", denied.label(R.id.agenda_chip))
-        assertEquals("DEC", denied.label(R.id.month_label))
+        assertEquals("十二月", denied.label(R.id.month_label))
         val headerIds = listOf(R.id.wd0, R.id.wd1, R.id.wd2, R.id.wd3, R.id.wd4, R.id.wd5, R.id.wd6)
-        assertEquals(listOf("Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"), headerIds.map { denied.label(it) })
+        assertEquals("日一二三四五六".map { it.toString() }, headerIds.map { denied.label(it) })
+
+        assertEquals("周六 5日", denied.label(R.id.agenda_date))
 
         val items = List(8) {
             AgendaItem(CalendarEvent(it.toLong(), "", 0, 1, true, null), AgendaTime.ALL_DAY)
@@ -103,7 +109,7 @@ class WidgetViewsTest {
         val items = List(8) {
             AgendaItem(CalendarEvent(it.toLong(), "Event $it", 0, 1, true, null), AgendaTime.ALL_DAY)
         }
-        val views = WidgetViews(context, 1, date, ZoneId.of("UTC"), WeekStart.SUNDAY, null,
+        val views = WidgetViews(context, 1, date, ZoneId.of("UTC"), WidgetLanguage.EN, WidgetOptions(WeekStart.SUNDAY, false, false), null,
             lazy { DeviceAgenda.Events(items) })
         val bounds = reported(SizeF(250f, 110f))
         assertVisibleLabels(date, bounds, 5, R.layout.widget_tiny)
@@ -124,7 +130,7 @@ class WidgetViewsTest {
         val items = List(8) {
             AgendaItem(CalendarEvent(it.toLong(), "Event $it", 0, 1, true, null), AgendaTime.ALL_DAY)
         }
-        val widget = WidgetViews(context, 1, january, ZoneId.of("UTC"), WeekStart.SUNDAY, null,
+        val widget = WidgetViews(context, 1, january, ZoneId.of("UTC"), WidgetLanguage.EN, WidgetOptions(WeekStart.SUNDAY, false, false), null,
             lazy { DeviceAgenda.Events(items) }).forOptions(bounds).apply(context, FrameLayout(context))
         val density = context.resources.displayMetrics.density
         val month = widget.findViewById<LinearLayout>(R.id.month_pane)
@@ -141,11 +147,74 @@ class WidgetViewsTest {
         }
         RuntimeEnvironment.setQualifiers("+port")
         val context: Context = RuntimeEnvironment.getApplication()
-        val widget = WidgetViews(context, 1, january, ZoneId.of("UTC"), WeekStart.SUNDAY, null,
+        val widget = WidgetViews(context, 1, january, ZoneId.of("UTC"), WidgetLanguage.EN, WidgetOptions(WeekStart.SUNDAY, false, false), null,
             lazy { DeviceAgenda.PermissionNeeded }).forOptions(options).apply(context, FrameLayout(context))
         val pane = widget.findViewById<LinearLayout>(R.id.month_pane)
         assertEquals(44f, (pane.layoutParams as LinearLayout.LayoutParams).weight, 0f)
         assertEquals(View.VISIBLE, widget.findViewById<TextView>(R.id.agenda_chip).visibility)
+    }
+
+    @Test @Config(qualifiers = "en-rUS")
+    fun chineseWidgetPreservesThePhonesTwelveAndTwentyFourHourClock() {
+        val phone: Context = RuntimeEnvironment.getApplication()
+        val localized = phone.localized(WidgetLanguage.ZH)
+        fun sunrise(): String {
+            val views = WidgetViews(localized, 1, LocalDate.of(2026, 12, 5), ZoneId.of("America/New_York"),
+                WidgetLanguage.ZH, WidgetOptions(WeekStart.SUNDAY, false, false),
+                info.zhuoyin.calendarwidget.core.Coordinates(40.7128, -74.006), lazy { DeviceAgenda.PermissionNeeded })
+            return views.forOptions(reported(SizeF(110f, 110f))).apply(phone, FrameLayout(phone))
+                .findViewById<TextView>(R.id.sunrise_time).text.toString()
+        }
+        val setting = android.provider.Settings.System.TIME_12_24
+        android.provider.Settings.System.putString(phone.contentResolver, setting, null)
+        assertTrue(sunrise().contains("上午"))
+        android.provider.Settings.System.putString(phone.contentResolver, setting, "24")
+        assertEquals("07:04", sunrise())
+    }
+
+    private fun square(date: LocalDate, hideSun: Boolean, hideLunar: Boolean): View {
+        val context: Context = RuntimeEnvironment.getApplication()
+        val render = WidgetViews(context, 1, date, ZoneId.of("UTC"), WidgetLanguage.EN,
+            WidgetOptions(WeekStart.SUNDAY, hideSun, hideLunar), null, lazy { DeviceAgenda.PermissionNeeded })
+        val view = render.forOptions(reported(SizeF(110f, 110f))).apply(context, FrameLayout(context))
+        val pixels = (110 * context.resources.displayMetrics.density).toInt()
+        val exact = View.MeasureSpec.makeMeasureSpec(pixels, View.MeasureSpec.EXACTLY)
+        view.measure(exact, exact)
+        view.layout(0, 0, pixels, pixels)
+        return view
+    }
+
+    @Test fun hiddenSunGivesTheEntireHeaderToTheMonth() {
+        val date = LocalDate.of(2029, 9, 1)
+        val visible = square(date, false, false).findViewById<TextView>(R.id.month_label)
+        val hidden = square(date, true, false)
+        val month = hidden.findViewById<TextView>(R.id.month_label)
+        val header = month.parent as View
+        assertEquals("SEPTEMBER", month.text.toString())
+        assertEquals(View.GONE, hidden.findViewById<View>(R.id.sun_box).visibility)
+        assertEquals(View.GONE, hidden.findViewById<View>(R.id.location_hint).visibility)
+        assertEquals(header.width - header.paddingLeft - header.paddingRight, month.width)
+        assertTrue(month.width > visible.width)
+        assertEquals((visible.parent as View).height, header.height)
+    }
+
+    @Test fun hiddenLunarEnlargesEveryNumberAt110dpInFiveAndSixRowMonths() {
+        for ((date, count) in listOf(LocalDate.of(2026, 12, 5) to 5, january to 6)) {
+            val visible = square(date, false, false)
+            val hidden = square(date, false, true)
+            val rows = listOf(R.id.row0, R.id.row1, R.id.row2, R.id.row3, R.id.row4, R.id.row5)
+            for (rowId in rows.take(count)) {
+                val before = visible.findViewById<LinearLayout>(rowId)
+                val after = hidden.findViewById<LinearLayout>(rowId)
+                for (column in 0..6) {
+                    val cell = after.getChildAt(column)
+                    val number = cell.findViewById<TextView>(R.id.cell_num)
+                    assertEquals(View.GONE, cell.findViewById<View>(R.id.cell_lunar).visibility)
+                    assertTrue(number.textSize > before.getChildAt(column).findViewById<TextView>(R.id.cell_num).textSize)
+                    assertTrue(number.height <= cell.height)
+                }
+            }
+        }
     }
 
     @Test fun missingSizesSupplyAMicroFallback() {

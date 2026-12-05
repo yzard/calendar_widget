@@ -3,14 +3,9 @@ package info.zhuoyin.calendarwidget.core
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.format.TextStyle
-import java.util.Locale
 
 enum class WeekStart(val day: DayOfWeek) {
-    SUNDAY(DayOfWeek.SUNDAY), MONDAY(DayOfWeek.MONDAY), SATURDAY(DayOfWeek.SATURDAY);
-
-    val headers: List<String>
-        get() = (0L..6L).map { day.plus(it).getDisplayName(TextStyle.SHORT, Locale.ENGLISH).take(2) }
+    SUNDAY(DayOfWeek.SUNDAY), MONDAY(DayOfWeek.MONDAY), SATURDAY(DayOfWeek.SATURDAY)
 }
 
 enum class ColorRole { TODAY, ADJACENT, WEEKEND, WEEKDAY }
@@ -19,7 +14,7 @@ data class DayCell(val date: LocalDate, val lunar: LunarDate, val role: ColorRol
 
 data class MonthGrid(val title: String, val headers: List<String>, val weeks: List<List<DayCell>>) {
     companion object {
-        fun create(today: LocalDate, first: WeekStart, lunar: LunarCalendar): MonthGrid {
+        fun create(today: LocalDate, first: WeekStart, language: WidgetLanguage, lunar: LunarCalendar): MonthGrid {
             val month = YearMonth.from(today)
             val start = month.atDay(1)
             val leading = Math.floorMod(start.dayOfWeek.value - first.day.value, 7)
@@ -35,8 +30,8 @@ data class MonthGrid(val title: String, val headers: List<String>, val weeks: Li
                 }
                 DayCell(date, lunar.convert(date), role)
             }
-            val title = month.month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH).uppercase(Locale.ENGLISH)
-            return MonthGrid(title, first.headers, cells.chunked(7))
+            val headers = (0L..6L).map { language.weekday(first.day.plus(it)) }
+            return MonthGrid(language.month(month.month), headers, cells.chunked(7))
         }
     }
 }

@@ -172,3 +172,62 @@ Limits and cleanup
   Android 8–11 launcher behavior had JVM coverage on API 30 only. No pre-31 device screenshot was taken.
   This run used simulated location data. It did not repeat calendar launch, travel, midnight, or permission-change tests.
   Both emulators, QEMU processes, the private ADB server, and the Gradle daemon exited.
+
+Widget language, hide options, and lunar contrast | December 5, 2026 | Base 63698bf
+
+Build and reports
+  ./gradlew testDebugUnitTest assembleDebug lintDebug passed.
+  30 JVM tests passed, with 0 failures, errors, or skips. Lint reported no issues.
+  Test report: app/build/reports/tests/testDebugUnitTest/index.html
+  SHA-256: b55e81cbe11fb579577321baf60897c10c03a69d09dc1e1d3da4d0f522d33096
+  Lint report: app/build/reports/lint-results-debug.txt
+  SHA-256: a69ecb171bea9d40de22744c85220b4a4ea12f5a25ce7976d67f2c88c9195334
+  Debug APK: app/build/outputs/apk/debug/app-debug.apk
+  SHA-256: 000d23b759df387ed80d541f69ab8e8dcfb1bb5e527eb8caf440213f47988d8b
+  Both installed APKs matched the local SHA-256.
+
+Lunar contrast
+  Both Android 15 AVDs showed December 5, 2026 with a simulated New York location.
+  Before and after screenshots use the same date, bounds, density, and clock format.
+  Launcher3 allocated 382×766 px for the cover 2×2 and 564×598 px for the inner 2×2.
+  At exactly 110×110 dp the measurement host allocated 289×289 px on cover and 248×248 px on inner.
+  Each capture contained 35 Gregorian numbers and 35 lunar labels.
+  At 110 dp on the cover, 415 pixels changed from the old weekday grey to the new grey.
+  Another 109 pixels changed from the old weekend red to the new red at matching coordinates.
+  Lunar font sizes and caps stayed the same. At 110 dp they are 5.47 dp over five rows and 4.56 dp over six.
+  Screenshot pairs under docs/screenshots/:
+    lunar-before-cover-2x2.png    lunar-after-cover-2x2-en.png
+    lunar-before-inner-2x2.png    lunar-after-inner-2x2-en.png
+    lunar-before-cover-110dp.png  lunar-after-cover-110dp-en.png
+    lunar-before-inner-110dp.png  lunar-after-inner-110dp-en.png
+
+Settings and labels
+  The cover ran with an English system locale. Changing Language updated the screen immediately.
+  Back discarded the Chinese preview. Save applied Chinese to the widget and retained the phone's 12-hour clock.
+  Location opened Android app details. Allow access opened Android's calendar permission activity.
+  At 360 dp wide, all six controls stayed right of their titles at font scales 1.3 and 2.0 in both languages.
+  Each control's vertical center matched its title within one physical pixel.
+  Saving Chinese from the launcher widget also updated a second bound widget. Only the selected
+  widget switched to Saturday first and hid both sun times and lunar dates.
+  DECEMBER and 十二月 fit on one line at 2×2 and 110×110 dp. Monday-first Chinese began with 一.
+  Hiding the sun expanded the Chinese month label from 149 px to 253 px wide at 110 dp on the cover.
+  With lunar dates hidden, all 42 Gregorian numbers fit at 110×110 dp in December 2028.
+  Inner host metrics gave 21.375 px (9.50 dp) for each number, with a 25 px line box.
+  At 96×96 dp on inner, SEPTEMBER used 125 of 131 available px and MON used 25.45 of 28 px.
+  The permission chip showed “Allow access” beside the text at 236×112 dp and “Allow” at 205×96 dp.
+  Tapping the short chip opened Android's calendar permission activity.
+  Screenshot files under docs/screenshots/:
+    settings-cover-en.png                     settings-cover-zh.png
+    widget-cover-2x2-zh.png                   widget-cover-110dp-zh.png
+    widget-cover-110dp-zh-hidden-sun.png       widget-inner-110dp-en-hidden-lunar-six-rows.png
+    widget-inner-96dp-en-september.png
+    agenda-cover-236x112-denied-en.png         agenda-cover-236x112-denied-zh.png
+    agenda-cover-205x96-denied-en.png
+
+  Tests cover all months and all three week starts in both languages. Robolectric inflated
+  the widget views for the hide options, including five- and six-row months at 110×110 dp.
+  Size selection and split thresholds retain their earlier test coverage.
+  These visual results cover the two AVDs. Physical Fold and pre-31 launcher testing remain open.
+  The R2-01 public calendar intent behavior and evidence remain in docs/calendar_month_view.md.
+  Both AVDs, QEMU processes, the private ADB server, and the Gradle daemon exited.
+  A process scan found no remaining emulator, QEMU, ADB, Gradle, or Kotlin daemon.

@@ -47,7 +47,7 @@ class OpenCalendarActivity : Activity() {
                 false
             }
         }
-        if (!opened) Toast.makeText(this, R.string.no_calendar, Toast.LENGTH_LONG).show()
+        if (!opened) Toast.makeText(this, localized(widgetLanguage()).getString(R.string.no_calendar), Toast.LENGTH_LONG).show()
         finish()
     }
 

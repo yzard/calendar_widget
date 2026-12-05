@@ -10,14 +10,15 @@
     <dimen name="cw_radius">24dp</dimen>
     <color name="cw_text">#FFFFFF</color>
     <color name="cw_weekend">#FF453A</color>
-    <color name="cw_lunar">#8E8E93</color>
-    <color name="cw_lunar_weekend">#B8524C</color>
+    <color name="cw_lunar">#A8A8AD</color>
+    <color name="cw_lunar_weekend">#D2675F</color>
     <color name="cw_dim">#4A4A4E</color>
-    <color name="cw_dim_lunar">#343437</color>
-    <color name="cw_today_lunar">#D9FFFFFF</color>
+    <color name="cw_dim_lunar">#46464A</color>
+    <color name="cw_today_lunar">#F2FFFFFF</color>
 
     <style name="WidgetSurface" />
     <style name="SettingsTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:colorAccent">@color/cw_today_bg</item>
         <item name="android:windowBackground">#0B0B0D</item>
     </style>
     <style name="WidgetText">
@@ -35,6 +36,9 @@
         <item name="android:layout_weight">1</item>
         <item name="android:gravity">center</item>
         <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+    <style name="WidgetText.Weekday.Compact">
+        <item name="android:letterSpacing">-0.025</item>
     </style>
     <style name="GridRow">
         <item name="android:layout_width">match_parent</item>
