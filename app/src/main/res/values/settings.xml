@@ -1,0 +1,17 @@
+<resources>
+    <string name="settings_title">Calendar Widget</string>
+    <string name="week_start">First day of the week</string>
+    <string name="sunday">Sunday</string>
+    <string name="monday">Monday</string>
+    <string name="saturday">Saturday</string>
+    <string name="sun_times">Sunrise and sunset</string>
+    <string name="location_missing">Allow approximate location to show local sun times.</string>
+    <string name="location_searching">Waiting for a location. Make sure that device location is on.</string>
+    <string name="location_cached">Sun times use the last saved location.</string>
+    <string name="use_location">Use device location</string>
+    <string name="app_permissions">Open app permissions</string>
+    <string name="background_location">To update as you travel, choose “Allow all the time” in location permissions.</string>
+    <string name="this_widget">This choice applies to this widget.</string>
+    <string name="all_widgets">This choice applies to all your widgets and new widgets.</string>
+    <string name="save">Save</string>
+</resources>

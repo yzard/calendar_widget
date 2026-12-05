@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Today pill. Set as background of the cell container (cell_root);
+     the cell's layout_margin (2dp h / 1dp v) keeps it off neighbours. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="#F2455C" />
+    <corners android:radius="10dp" />
+</shape>

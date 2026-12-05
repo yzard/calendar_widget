@@ -1,0 +1,6 @@
+<resources>
+    <dimen name="cw_radius">@android:dimen/system_app_widget_background_radius</dimen>
+    <style name="WidgetSurface">
+        <item name="android:clipToOutline">true</item>
+    </style>
+</resources>

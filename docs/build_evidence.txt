@@ -1,0 +1,120 @@
+Calendar Widget | 2026-12-05 | Arch Linux x86_64
+
+Toolchain
+  Amazon Corretto 17.0.21.1, Gradle 8.11.1, Android Gradle Plugin 8.9.2, Kotlin 2.1.20
+  Official Android command-line tools 12.0, platform-tools 37.0.3, build-tools 35.0.0
+  Android SDK platform 35, minSdk 26, targetSdk 35
+  Package info.zhuoyin.calendarwidget, version 1.0 (1), debug
+
+Build command
+  ./gradlew testDebugUnitTest assembleDebug lintDebug --rerun-tasks
+
+JVM test results
+  LunarCalendarTest    4 passed
+  MonthGridTest        4 passed
+  SolarTimesTest       3 passed
+  Total                11 passed, 0 failed, 0 errors, 0 skipped
+
+Lint
+  lintDebug passed with 0 errors and 0 warnings.
+
+APK
+  app/build/outputs/apk/debug/app-debug.apk
+  950289 bytes
+  SHA-256 dffc1e5c0f4dcd0167f9e394d2510349f77f0e8da341c9e2a1474c96b53a20d8
+  apksigner verify exited 0.
+
+Android 15 (API 35) x86_64 AOSP emulator, Launcher3
+  Added the widget through the launcher picker and saved its Sunday-first configuration.
+  With no fix, both times were --:--. Tapping Set location opened this widget's settings.
+  Granted foreground location using the Android dialog and injected a New York GPS fix.
+  Dec 5 showed 7:04 AM and 4:29 PM EST, against the USNO reference of 7:05 AM and 4:29 PM.
+  Changed one widget to Monday first, then used the launcher activity to apply Sunday to all.
+  Tapping the grid opened com.android.calendar/.AllInOneActivity through the fallback.
+  With background permission, a simulated Los Angeles fix changed the times with settings closed.
+  Changed the system time zone and observed updated local times. Observed the 24-hour clock.
+  After permission revocation, the widget still showed sun times from the saved coordinates.
+  Changed the emulator clock to Aug 15 and counted 42 date cells. December had 35.
+  At a compact launcher size, the May grid showed 42 dates and hid the lunar labels.
+  Crossed local midnight from Nov 30 to Dec 1. The title changed from NOV to DEC.
+  AlarmManager listed the next refresh for Dec 2 at 00:00.
+  After an emulator reboot, the widget returned and AlarmManager listed the next midnight refresh.
+  docs/widget-emulator.png is an 804 x 820 pixel crop from the installed widget on the launcher.
+  The screenshot shows Sunday first, Dec 5 highlighted, and calculated New York times.
+
+Limits
+  No physical Samsung Fold, Android 8-11 launcher, or installed Google Calendar test.
+  Locale-change delivery, Doze delays, and a real GPS fix were not separately exercised.
+
+Gradle output
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:checkDebugAarMetadata
+> Task :app:generateDebugResValues
+> Task :app:mapDebugSourceSetPaths
+> Task :app:generateDebugResources
+> Task :app:mergeDebugResources
+> Task :app:packageDebugResources
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug
+> Task :app:parseDebugLocalResources
+> Task :app:processDebugMainManifest
+> Task :app:processDebugManifest
+> Task :app:preDebugUnitTestBuild UP-TO-DATE
+> Task :app:javaPreCompileDebug
+> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :app:javaPreCompileDebugUnitTest
+> Task :app:mergeDebugShaders
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets
+> Task :app:compressDebugAssets
+> Task :app:desugarDebugFileDependencies
+> Task :app:checkDebugDuplicateClasses
+> Task :app:mergeDebugJniLibFolders
+> Task :app:mergeDebugNativeLibs NO-SOURCE
+> Task :app:stripDebugDebugSymbols NO-SOURCE
+> Task :app:mergeLibDexDebug
+> Task :app:validateSigningDebug
+> Task :app:writeDebugAppMetadata
+> Task :app:writeDebugSigningConfigVersions
+> Task :app:preDebugAndroidTestBuild SKIPPED
+> Task :app:generateDebugAndroidTestResValues
+> Task :app:extractProguardFiles
+> Task :app:processDebugManifestForPackage
+> Task :app:processDebugResources
+> Task :app:mergeExtDexDebug
+> Task :app:compileDebugKotlin
+> Task :app:compileDebugJavaWithJavac NO-SOURCE
+> Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:processDebugJavaRes
+> Task :app:dexBuilderDebug
+> Task :app:mergeDebugGlobalSynthetics
+> Task :app:mergeProjectDexDebug
+> Task :app:generateDebugAndroidTestLintModel
+> Task :app:generateDebugLintReportModel
+> Task :app:generateDebugUnitTestLintModel
+> Task :app:mergeDebugJavaResource
+> Task :app:packageDebug
+> Task :app:createDebugApkListingFileRedirect
+> Task :app:assembleDebug
+> Task :app:lintAnalyzeDebugAndroidTest
+> Task :app:lintAnalyzeDebugUnitTest
+> Task :app:lintAnalyzeDebug
+> Task :app:lintReportDebug
+> Task :app:lintDebug
+> Task :app:compileDebugUnitTestKotlin
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:processDebugUnitTestJavaRes
+
+> Task :app:testDebugUnitTest
+
+BUILD SUCCESSFUL in 6s
+49 actionable tasks: 49 executed
+
+Shutdown
+  ./gradlew --stop
+  1 Daemon stopped
+  The test emulator and its private ADB server exited.

@@ -1,0 +1,87 @@
+<!doctype html>
+<!-- Static mockup: Dec 2026, Sunday first, today = Sat Dec 5. Medium size class (4x4).
+     1 CSS px == 1 dp. Values mirror DESIGN.md. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Calendar widget preview – Dec 2026</title>
+<style>
+  :root {
+    --bg: #0B0B0D; --fg: #FFFFFF; --red: #FF453A; --pill: #F2455C;
+    --lunar: #8E8E93; --lunar-red: #B8524C;
+    --dim: #4A4A4E; --dim-lunar: #343437; --sun: #FFB020;
+  }
+  html, body { margin: 0; background: #2a2d34; }
+  body { padding: 24px; font-family: "Roboto", "Noto Sans CJK SC", "Noto Sans SC", system-ui, sans-serif; }
+  .widget {
+    width: 344px; height: 352px; box-sizing: border-box;
+    background: var(--bg); border-radius: 24px;
+    padding: 14px 12px 10px 12px;
+    display: flex; flex-direction: column; color: var(--fg);
+  }
+  .header { height: 44px; display: flex; justify-content: space-between; align-items: flex-start; padding: 0 4px; }
+  .month { font-size: 30px; font-weight: 700; line-height: 34px; letter-spacing: 0.5px; }
+  .sun { display: flex; flex-direction: column; gap: 2px; align-items: flex-end; }
+  .sun div { display: flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 500; line-height: 17px; }
+  .sun svg { width: 16px; height: 16px; }
+  .weekdays { height: 22px; display: grid; grid-template-columns: repeat(7, 1fr); margin-top: 4px; }
+  .weekdays span { text-align: center; font-size: 13px; font-weight: 600; line-height: 22px; }
+  .grid { flex: 1; display: grid; grid-template-columns: repeat(7, 1fr); grid-auto-rows: 1fr; margin-top: 2px; }
+  .cell { margin: 1px 2px; border-radius: 10px; display: flex; flex-direction: column;
+          align-items: center; justify-content: center; }
+  .n { font-size: 20px; font-weight: 700; line-height: 22px; }
+  .l { font-size: 10px; font-weight: 400; line-height: 13px; color: var(--lunar); }
+  .we .n { color: var(--red); }
+  .we .l { color: var(--lunar-red); }
+  .adj .n { color: var(--dim); }
+  .adj .l { color: var(--dim-lunar); }
+  .today { background: var(--pill); }
+  .today .n { color: #FFFFFF; }
+  .today .l { color: rgba(255,255,255,0.85); }
+</style>
+</head>
+<body>
+<div class="widget">
+  <div class="header">
+    <div class="month">DEC</div>
+    <div class="sun">
+      <div>
+        <svg viewBox="0 0 24 24" fill="none" stroke="#FFB020" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6.5,19 A5.5,5.5 0 0,1 17.5,19 Z" fill="#FFB020" stroke="none"/>
+          <path d="M2,20 H22" stroke-width="2"/><path d="M3,15 L4.8,16 M21,15 L19.2,16" stroke-width="1.6"/>
+          <path d="M12,11 V2.5 M8.5,6 L12,2.5 L15.5,6" stroke-width="2"/>
+        </svg>7:05 AM</div>
+      <div>
+        <svg viewBox="0 0 24 24" fill="none" stroke="#FFB020" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6.5,19 A5.5,5.5 0 0,1 17.5,19 Z" fill="#FFB020" stroke="none"/>
+          <path d="M2,20 H22" stroke-width="2"/><path d="M3,15 L4.8,16 M21,15 L19.2,16" stroke-width="1.6"/>
+          <path d="M12,2.5 V11 M8.5,7.5 L12,11 L15.5,7.5" stroke-width="2"/>
+        </svg>5:31 PM</div>
+    </div>
+  </div>
+  <div class="weekdays"><span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span></div>
+  <div class="grid" id="grid"></div>
+</div>
+<script>
+  // [day, lunar, adjacent?] — Nov 29 2026 .. Jan 2 2027.
+  // Lunar: 十月初一 = Nov 9 2026, 冬月初一 = Dec 9 2026 (shown as month name), 腊月初一 = Jan 8 2027.
+  const L = ["初一","初二","初三","初四","初五","初六","初七","初八","初九","初十",
+             "十一","十二","十三","十四","十五","十六","十七","十八","十九","二十",
+             "廿一","廿二","廿三","廿四","廿五","廿六","廿七","廿八","廿九","三十"];
+  const cells = [[29, L[20], 1], [30, L[21], 1]];
+  for (let d = 1; d <= 31; d++) {
+    const li = d <= 8 ? d + 21 : d - 9;          // Dec 1 = 廿三, Dec 8 = 三十, Dec 9 = 初一
+    cells.push([d, li === 0 ? "冬月" : L[li], 0]);
+  }
+  cells.push([1, L[23], 1], [2, L[24], 1]);
+  const g = document.getElementById("grid");
+  cells.forEach(([d, l, adj], i) => {
+    const col = i % 7, el = document.createElement("div");
+    el.className = "cell" + (adj ? " adj" : (col === 0 || col === 6 ? " we" : ""))
+                 + (!adj && d === 5 ? " today" : "");
+    el.innerHTML = `<span class="n">${d}</span><span class="l">${l}</span>`;
+    g.appendChild(el);
+  });
+</script>
+</body>
+</html>

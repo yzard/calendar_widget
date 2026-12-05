@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget background. On API 31+ the root also sets
+     android:clipToOutline="true" and radius = @android:dimen/system_app_widget_background_radius
+     (via values-v31 dimen); 24dp fallback below. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="#0B0B0D" />
+    <corners android:radius="24dp" />
+</shape>

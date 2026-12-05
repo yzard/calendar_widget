@@ -1,0 +1,12 @@
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedAttribute"
+    android:initialLayout="@layout/widget_medium"
+    android:previewImage="@drawable/widget_preview"
+    android:minWidth="250dp" android:minHeight="260dp"
+    android:minResizeWidth="180dp" android:minResizeHeight="160dp"
+    android:targetCellWidth="4" android:targetCellHeight="4"
+    android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen"
+    android:widgetFeatures="reconfigurable"
+    android:configure="info.zhuoyin.calendarwidget.SettingsActivity"
+    android:description="@string/widget_description"
+    android:updatePeriodMillis="0" />
