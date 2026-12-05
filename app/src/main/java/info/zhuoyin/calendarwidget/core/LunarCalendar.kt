@@ -3,12 +3,9 @@ package info.zhuoyin.calendarwidget.core
 import java.time.LocalDate
 
 data class LunarDate(val month: Int, val day: Int, val leap: Boolean = false) {
-    val label: String
-        get() = if (day == 1) {
-            (if (leap) "闰" else "") + months[month - 1] + "月"
-        } else {
-            days[day - 1]
-        }
+    private val monthName get() = (if (leap) "闰" else "") + months[month - 1] + "月"
+    val label get() = if (day == 1) monthName else days[day - 1]
+    val fullLabel get() = if (day == 1) monthName else monthName + label
 
     companion object {
         private val months = "正 二 三 四 五 六 七 八 九 十 冬 腊".split(" ")

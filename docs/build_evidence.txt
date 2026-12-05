@@ -1,3 +1,82 @@
+Month and today’s events | December 5, 2026
+
+Build
+  Base commit e845e49 on local main. Android SDK 35, JDK 17, Gradle 8.11.1.
+  ./gradlew testDebugUnitTest assembleDebug lintDebug
+  BUILD SUCCESSFUL. lintDebug: No issues found.
+  JVM: 24 passed, 0 failures, 0 errors, 0 skipped.
+  LunarCalendarTest 4, MonthGridTest 4, SolarTimesTest 3, WidgetLayoutTest 3,
+  WidgetViewsTest 6, TodayAgendaTest 4.
+  The tests cover all twelve requested size examples for five and six weeks.
+  Robolectric inflated the split and checked the compact month fonts, lunar labels, five rows
+  plus overflow, and the legacy 44:56 pane weights on API 30. The v2 tests also passed.
+  Event tests covered UTC all-day dates, overnight and full-day spans, exact midnight
+  boundaries, the 23-hour New York spring day, ordering, zero-duration events, and overflow.
+
+Debug APK
+  app/build/outputs/apk/debug/app-debug.apk
+  991174 bytes
+  SHA-256 fbcc92259bdf954c1ed498077776f5b1a58a2564774708dc82c052efd0d3a3fb
+  apksigner verify exited 0. Both installed APKs matched this SHA-256.
+
+Emulator captures
+  Android 15 / API 35, AOSP x86_64. Native-resolution adb screencap crops of the widget.
+  calendar_cover: 1080×2520 at 420 dpi. calendar_inner: 1968×2184 at 360 dpi.
+  Both rendered Saturday, December 5, 2026 with a simulated New York location.
+  Each capture contained 35 dates. All 35 lunar labels had text and visible pixels.
+
+  Launcher3, portrait, month only, resized with the launcher handles:
+    docs/screenshots/cover-2x2.png               docs/screenshots/inner-2x2.png
+    docs/screenshots/cover-4x4.png               docs/screenshots/inner-4x4.png
+
+  Launcher3, four columns and two rows, landscape, eight visible events:
+    docs/screenshots/cover-2x4-launcher.png      docs/screenshots/inner-2x4-launcher.png
+  Launcher3 reported landscape options of 620.19×134.86 and 477.33×156.00 dp respectively.
+  In portrait, the same spans reported 303.24×291.81 and 515.56×265.78 dp.
+  Both portrait heights exceeded the 250 dp cutoff and the widget correctly showed the month.
+
+  A separate AppWidgetHost bound the installed provider and reported the v3 design sizes:
+    docs/screenshots/cover-2x4.png               236×112 dp   620×294 px   5 events and +3 more
+    docs/screenshots/inner-2x4.png               330×140 dp   743×315 px   8 events
+    docs/screenshots/cover-2x4-denied.png        Before the first calendar permission grant
+    docs/screenshots/cover-2x4-no-calendars.png  Permission granted, no visible calendars
+    docs/screenshots/inner-2x4-no-events.png     Visible calendar, no events today
+  The 96 dp and 110 dp square captures remain from the v2 run below.
+
+Calendar provider and interactions
+  The test inserted local calendars and events into the emulator’s CalendarContract provider.
+  The cover used a 12-hour clock. The inner screen used a 24-hour clock.
+  Two all-day events preceded the timed events. The incoming overnight train showed its
+  end time. The outgoing late jazz set showed its start time. The CJK title fit one row.
+  A hidden calendar and a visible calendar event with selfAttendeeStatus=2 did not appear.
+  On the cover, tapping Allow access opened Android’s permission dialog. Granting permission
+  changed the existing widget to No calendars without saving the settings or rebinding it.
+  On the inner screen, tapping a roomy event opened the AOSP calendar event URI.
+  The month tap used the existing calendar time URI. The AVDs did not include Google Calendar.
+
+Refresh and size map
+  On the inner AVD, the clock crossed local midnight with the widget on screen.
+  SAT 5 switched to SUN 6. The eight rows became the single remaining event, Late jazz set,
+  with its end time shown as –01:00. Restoring December 5 restored the eight events.
+  AlarmManager listed the midnight alarm and the system widget update with a 1,800,000 ms
+  repeat interval. This run did not wait for a full periodic interval or test Doze delivery.
+  With an empty reported size list, Android selected the fallback split at 236×112 dp.
+  The host measured 80,008 bytes for the eight-key fallback RemoteViews parcel.
+  Sixteen reported roomy split sizes with populated agendas used 193,040 bytes in this run.
+
+Limits
+  The data came from the Android provider. No live Google account sync or OAuth flow was used.
+  No physical Fold, One UI launcher, fold transition, or Android 8–11 device was tested.
+  Pre-31 layout evidence comes from Robolectric on API 30.
+
+Cleanup
+  Removed the temporary measurement host from both AVDs. Both emulators, QEMU, the private
+  ADB server on port 5042, and the Gradle daemon exited.
+
+Historical v2 verification at e845e49
+  The launcher 2×2 and 4×4 images described below were replaced by the captures above.
+  The earlier exact-size images still show the six-row January month.
+
 Compact calendar widget | December 5, 2026
 
 Build

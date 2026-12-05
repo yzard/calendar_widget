@@ -34,4 +34,16 @@ class WidgetLayoutTest {
             assertTrue(1.17f * (metrics.number + lunar) - .75f <= metrics.innerHeight + .1f)
         }
     }
+
+    @Test fun agendaNeedsEnoughSpaceAfterTheSquareMonthAndGutter() {
+        for (rows in 5..6) {
+            for ((width, height) in listOf(250 to 110, 236 to 112, 230 to 100, 330 to 140, 390 to 180)) {
+                assertTrue("$width x $height", SplitLayout.forBounds(width.toFloat(), height.toFloat(), rows) != null)
+            }
+            for ((width, height) in listOf(110 to 110, 180 to 110, 240 to 140, 250 to 180, 320 to 180,
+                    250 to 250, 110 to 250)) {
+                assertTrue("$width x $height", SplitLayout.forBounds(width.toFloat(), height.toFloat(), rows) == null)
+            }
+        }
+    }
 }

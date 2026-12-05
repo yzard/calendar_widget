@@ -8,6 +8,9 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import info.zhuoyin.calendarwidget.core.AgendaItem
+import info.zhuoyin.calendarwidget.core.AgendaTime
+import info.zhuoyin.calendarwidget.core.CalendarEvent
 import info.zhuoyin.calendarwidget.core.LunarTable
 import info.zhuoyin.calendarwidget.core.MonthGrid
 import info.zhuoyin.calendarwidget.core.WeekStart
@@ -32,7 +35,8 @@ class WidgetViewsTest {
 
     private fun assertVisibleLabels(date: LocalDate, options: Bundle, rows: Int, expectedLayout: Int) {
         val context: Context = RuntimeEnvironment.getApplication()
-        val remote = WidgetViews(context, 1, date, ZoneId.of("UTC"), WeekStart.SUNDAY, null).forOptions(options)
+        val remote = WidgetViews(context, 1, date, ZoneId.of("UTC"), WeekStart.SUNDAY, null,
+            lazy { DeviceAgenda.PermissionNeeded }).forOptions(options)
         val widget = remote.apply(context, FrameLayout(context))
         val monthLabel = widget.findViewById<TextView>(R.id.month_label)
         val reference = android.view.LayoutInflater.from(context).inflate(expectedLayout, FrameLayout(context), false)
@@ -64,6 +68,41 @@ class WidgetViewsTest {
 
     @Test fun narrowFiveRowMonthKeepsAll35LunarLabels() {
         assertVisibleLabels(LocalDate.of(2026, 12, 5), reported(SizeF(104f, 112f)), 5, R.layout.widget_tiny)
+    }
+
+    @Test fun splitKeepsTheCompactCalendarAndOnlyAddsCompleteRows() {
+        val context: Context = RuntimeEnvironment.getApplication()
+        val date = LocalDate.of(2026, 12, 5)
+        val items = List(8) {
+            AgendaItem(CalendarEvent(it.toLong(), "Event $it", 0, 1, true, null), AgendaTime.ALL_DAY)
+        }
+        val views = WidgetViews(context, 1, date, ZoneId.of("UTC"), WeekStart.SUNDAY, null,
+            lazy { DeviceAgenda.Events(items) })
+        val bounds = reported(SizeF(250f, 110f))
+        assertVisibleLabels(date, bounds, 5, R.layout.widget_tiny)
+        val split = views.forOptions(bounds).apply(context, FrameLayout(context))
+        val square = views.forOptions(reported(SizeF(110f, 110f))).apply(context, FrameLayout(context))
+        for (id in listOf(R.id.month_label, R.id.cell_num, R.id.cell_lunar)) {
+            assertEquals(square.findViewById<TextView>(id).textSize, split.findViewById<TextView>(id).textSize, 0f)
+        }
+        assertEquals("十月廿七", split.findViewById<TextView>(R.id.agenda_lunar).text.toString())
+        assertEquals(5, split.findViewById<LinearLayout>(R.id.agenda_rows).childCount)
+        assertEquals("+3 more", split.findViewById<TextView>(R.id.agenda_more).text.toString())
+    }
+
+    @Test @Config(sdk = [30])
+    fun legacyWideBoundsUseTheWeightedMonthPane() {
+        val options = Bundle().apply {
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 110)
+        }
+        RuntimeEnvironment.setQualifiers("+port")
+        val context: Context = RuntimeEnvironment.getApplication()
+        val widget = WidgetViews(context, 1, january, ZoneId.of("UTC"), WeekStart.SUNDAY, null,
+            lazy { DeviceAgenda.PermissionNeeded }).forOptions(options).apply(context, FrameLayout(context))
+        val pane = widget.findViewById<LinearLayout>(R.id.month_pane)
+        assertEquals(44f, (pane.layoutParams as LinearLayout.LayoutParams).weight, 0f)
+        assertEquals(View.VISIBLE, widget.findViewById<TextView>(R.id.agenda_chip).visibility)
     }
 
     @Test fun missingSizesSupplyAMicroFallback() {

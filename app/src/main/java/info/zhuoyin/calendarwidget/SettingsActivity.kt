@@ -2,6 +2,7 @@ package info.zhuoyin.calendarwidget
 
 import android.Manifest.permission.ACCESS_COARSE_LOCATION
 import android.Manifest.permission.ACCESS_FINE_LOCATION
+import android.Manifest.permission.READ_CALENDAR
 import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.content.Intent
@@ -38,6 +39,7 @@ class SettingsActivity : Activity(), LocationListener {
         findViewById<Button>(R.id.use_location).setOnClickListener {
             requestPermissions(arrayOf(ACCESS_COARSE_LOCATION, ACCESS_FINE_LOCATION), 1)
         }
+        findViewById<Button>(R.id.allow_calendar).setOnClickListener { requestCalendar() }
         findViewById<Button>(R.id.app_permissions).setOnClickListener {
             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
         }
@@ -58,6 +60,17 @@ class SettingsActivity : Activity(), LocationListener {
             setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id))
             finish()
         }
+        if (savedInstanceState == null && intent.getBooleanExtra(REQUEST_CALENDAR, false)) requestCalendar()
+    }
+
+    private fun requestCalendar() {
+        if (DeviceAgenda.allowed(this)) return
+        val prefs = MonthWidget.preferences(this)
+        if (prefs.getBoolean("calendarDenied", false) && !shouldShowRequestPermissionRationale(READ_CALENDAR)) {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+        } else {
+            requestPermissions(arrayOf(READ_CALENDAR), CALENDAR_PERMISSION)
+        }
     }
 
     override fun onResume() {
@@ -77,9 +90,11 @@ class SettingsActivity : Activity(), LocationListener {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 1) {
             WidgetLocation.listen(this, this)
-            updateStatus()
-            MonthWidget.update(this)
+        } else if (requestCode == CALENDAR_PERMISSION && grantResults.isNotEmpty()) {
+            MonthWidget.preferences(this).edit().putBoolean("calendarDenied", !DeviceAgenda.allowed(this)).apply()
         }
+        updateStatus()
+        MonthWidget.update(this)
     }
 
     override fun onLocationChanged(location: Location) {
@@ -94,6 +109,9 @@ class SettingsActivity : Activity(), LocationListener {
     override fun onProviderDisabled(provider: String) { updateStatus() }
 
     private fun updateStatus() {
+        val calendarAllowed = DeviceAgenda.allowed(this)
+        findViewById<TextView>(R.id.calendar_status).setText(if (calendarAllowed) R.string.agenda_on else R.string.agenda_off)
+        findViewById<View>(R.id.allow_calendar).visibility = if (calendarAllowed) View.GONE else View.VISIBLE
         val granted = WidgetLocation.allowed(this)
         val cached = WidgetLocation.latest(this) != null
         findViewById<TextView>(R.id.location_status).setText(when {
@@ -104,5 +122,10 @@ class SettingsActivity : Activity(), LocationListener {
         findViewById<View>(R.id.use_location).visibility = if (granted) View.GONE else View.VISIBLE
         findViewById<View>(R.id.background_hint).visibility =
             if (granted && Build.VERSION.SDK_INT >= 29 && !WidgetLocation.backgroundAllowed(this)) View.VISIBLE else View.GONE
+    }
+
+    companion object {
+        const val REQUEST_CALENDAR = "info.zhuoyin.calendarwidget.REQUEST_CALENDAR"
+        private const val CALENDAR_PERMISSION = 2
     }
 }

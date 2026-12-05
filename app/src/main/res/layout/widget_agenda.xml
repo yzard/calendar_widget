@@ -1,0 +1,23 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/agenda_pane" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical">
+    <LinearLayout android:id="@+id/agenda_header" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:baselineAligned="false">
+        <TextView android:id="@+id/agenda_date" style="@style/WidgetText"
+            android:layout_width="0dp" android:layout_weight="1" android:textStyle="bold" />
+        <TextView android:id="@+id/agenda_lunar" style="@style/WidgetText" android:textColor="@color/cw_lunar" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/agenda_rows" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:orientation="vertical" />
+    <TextView android:id="@+id/agenda_more" style="@style/WidgetText"
+        android:fontFamily="sans-serif-medium" android:textColor="@color/cw_lunar" />
+    <LinearLayout android:id="@+id/agenda_empty" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="vertical" android:gravity="center">
+        <TextView android:id="@+id/agenda_primary" style="@style/WidgetText" android:fontFamily="sans-serif-medium" />
+        <TextView android:id="@+id/agenda_secondary" style="@style/WidgetText" android:textColor="@color/cw_lunar"
+            android:maxLines="2" android:gravity="center" android:layout_marginTop="2dp" />
+        <TextView android:id="@+id/agenda_chip" style="@style/WidgetText" android:gravity="center"
+            android:text="@string/agenda_allow" android:layout_marginTop="5dp" android:background="@drawable/agenda_chip"
+            android:fontFamily="sans-serif-medium" />
+    </LinearLayout>
+</LinearLayout>

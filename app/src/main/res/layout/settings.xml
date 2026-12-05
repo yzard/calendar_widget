@@ -18,6 +18,12 @@
         <TextView android:id="@+id/location_status" android:layout_width="match_parent" android:layout_height="wrap_content" />
         <Button android:id="@+id/use_location" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/use_location" />
         <TextView android:id="@+id/background_hint" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/background_location" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginTop="20dp" android:text="@string/agenda_settings" android:textSize="18sp" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/agenda_explain" />
+        <TextView android:id="@+id/calendar_status" android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <Button android:id="@+id/allow_calendar" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/agenda_allow" />
         <Button android:id="@+id/app_permissions" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/app_permissions" />
         <Button android:id="@+id/save" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginTop="20dp" android:text="@string/save" />

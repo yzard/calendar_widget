@@ -1,0 +1,280 @@
+<!doctype html>
+<!-- v3 split (month | today's events) mockups. All numbers come from DESIGN_2X4.md.
+     Month pane = v2 spec() unchanged (DESIGN_2X2.md §2–4), evaluated at h×h.
+     1 CSS px = 1 device px; k = device px per dp (cover ≈ 2.625, inner ≈ 2.25 — assumed, as in v2).
+     ?only=<group id> renders one group (used for the PNG screenshots). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Calendar widget v3 – 2x4 split mockups</title>
+<style>
+  :root { --bg:#0B0B0D; --fg:#FFF; --red:#FF453A; --pill:#F2455C; --lunar:#8E8E93; --lunar-red:#B8524C;
+          --dim:#4A4A4E; --dim-lunar:#343437; --sun:#FFB020; --divider:#2C2C2E; --chip:#2C2C2E; }
+  html, body { margin:0; background:#2a2d34; color:#ddd; }
+  body { padding:16px; font:13px/1.35 Roboto, "Noto Sans CJK SC", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif; }
+  h1 { font-size:18px; margin:0 0 4px; color:#fff; }
+  h2 { font-size:14px; margin:22px 0 0; color:#fff; font-weight:600; }
+  .row { display:flex; flex-wrap:wrap; gap:28px; align-items:flex-start; margin:10px 0 8px; }
+  figure { margin:0; }
+  figcaption { margin-top:6px; max-width:560px; font-size:12px; color:#bbb; white-space:pre-line; }
+  figcaption b { color:#fff; }
+  .bad { color:#ff6b6b; font-weight:700; } .ok { color:#7ddc8a; }
+  .w { box-sizing:border-box; background:var(--bg); display:flex; flex-direction:column; color:var(--fg); overflow:hidden;
+       font-family: Roboto, "Noto Sans CJK SC", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif; }
+  .w.split { flex-direction:row; }
+  .cal { display:flex; flex-direction:column; flex:none; min-height:0; }
+  .hd { display:flex; justify-content:space-between; align-items:flex-start; flex:none; overflow:hidden; }
+  .mo { font-weight:700; line-height:1.17; }
+  .rt { display:flex; align-items:flex-start; }
+  .hint { color:var(--lunar); line-height:1.17; text-align:right; }
+  .sun { display:flex; flex-direction:column; align-items:flex-end; }
+  .sun div { display:flex; align-items:center; font-weight:500; line-height:1.17; white-space:nowrap; }
+  .sun .na { color:var(--lunar); }
+  .wd { display:grid; grid-template-columns:repeat(7,1fr); flex:none; }
+  .wd span { text-align:center; font-weight:500; display:flex; align-items:center; justify-content:center; }
+  .gr { flex:1; display:grid; grid-template-columns:repeat(7,1fr); min-height:0; }
+  .c { display:flex; flex-direction:column; align-items:center; justify-content:center; overflow:hidden; min-width:0; min-height:0; }
+  .n { font-weight:700; line-height:1.17; white-space:nowrap; }
+  .l { line-height:1.17; white-space:nowrap; color:var(--lunar); }
+  .we .n { color:var(--red); } .we .l { color:var(--lunar-red); }
+  .adj .n { color:var(--dim); } .adj .l { color:var(--dim-lunar); }
+  .today { background:var(--pill); } .today .n { color:#fff; } .today .l { color:rgba(255,255,255,.85); }
+  /* agenda pane */
+  .dv { flex:none; background:var(--divider); }
+  .ag { flex:1; min-width:0; display:flex; flex-direction:column; overflow:hidden; }
+  .ah { display:flex; justify-content:space-between; align-items:flex-start; flex:none; overflow:hidden; }
+  .ah .d { font-weight:700; line-height:1.17; white-space:nowrap; }
+  .ah .d .wk { color:var(--pill); }
+  .ah .lu { color:var(--lunar); line-height:1.17; white-space:nowrap; }
+  .ls { flex:1; min-height:0; display:flex; flex-direction:column; overflow:hidden; }
+  .ev { display:flex; align-items:center; flex:none; overflow:hidden; }
+  .pip { flex:none; }
+  .tm { flex:none; font-weight:500; line-height:1.17; white-space:nowrap; overflow:hidden; }
+  .tm.ad { color:var(--lunar); }
+  .tt { flex:1; min-width:0; line-height:1.17; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .more { flex:none; display:flex; align-items:center; color:var(--lunar); font-weight:500; line-height:1.17; }
+  .es { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; }
+  .es .p { font-weight:500; line-height:1.17; }
+  .es .s { color:var(--lunar); line-height:1.25; }
+  .es .chip { background:var(--chip); font-weight:500; line-height:1.17; display:flex; align-items:center; }
+  .tap { outline:1px dashed rgba(125,220,138,.75); outline-offset:-1px; }
+  html:has(body.solo) { background:#fff; }
+  body.solo { padding:0; background:#fff; }
+  body.solo h1, body.solo h2, body.solo p, body.solo figcaption.x { display:none; }
+  body.solo .row { margin:0; padding:12px; background:#2a2d34; display:inline-flex; }
+</style>
+</head>
+<body>
+<h1>Calendar widget v3 — 2x4 split: month | today</h1>
+<p>Sat Dec 5 2026, Sunday first, New York 7:04 AM / 4:29 PM. Device pixels (k = px per dp). Month pane = v2 <code>spec()</code> at h×h; agenda = DESIGN_2X4.md §4.
+Add <code>?taps</code> to outline tap targets. Fonts: Roboto + Microsoft YaHei standing in for Noto CJK.</p>
+<div id="out"></div>
+<script>
+const SUNRISE = `<path d="M6.5,19 A5.5,5.5 0 0,1 17.5,19 Z" fill="#FFB020"/><path d="M2,20 H22" stroke-width="2"/><path d="M3,15 L4.8,16 M21,15 L19.2,16" stroke-width="1.6"/><path d="M12,11 V2.5 M8.5,6 L12,2.5 L15.5,6" stroke-width="2"/>`;
+const SUNSET  = `<path d="M6.5,19 A5.5,5.5 0 0,1 17.5,19 Z" fill="#FFB020"/><path d="M2,20 H22" stroke-width="2"/><path d="M3,15 L4.8,16 M21,15 L19.2,16" stroke-width="1.6"/><path d="M12,2.5 V11 M8.5,7.5 L12,11 L15.5,7.5" stroke-width="2"/>`;
+const icon = (p, s) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="#FFB020" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+
+// ---- v2 month chrome (DESIGN_2X2.md §3) — unchanged ----
+const CHROME = {
+  micro:  {pad:[4,4,4,3],    hdr:13, mo:10,  ic:7,  sun:6.5, sunGap:1,   wdH:7,  wd:6,   gap:0, hint:5.5, mH:0.5, mV:0, ovl:0.75, rad:3,  a:.52, b:.36, numMax:11, lunMax:6.5, inset:1},
+  tiny:   {pad:[5,5,5,4],    hdr:16, mo:12,  ic:8,  sun:7,   sunGap:1.5, wdH:8,  wd:6.5, gap:1, hint:6,   mH:.5,  mV:0, ovl:0.75, rad:4,  a:.52, b:.36, numMax:11, lunMax:6.5, inset:2},
+  small:  {pad:[8,8,8,6],    hdr:22, mo:16,  ic:10, sun:9,   sunGap:2,   wdH:11, wd:8.5, gap:1, hint:7.5, mH:1.5, mV:.5, ovl:0, rad:7,  a:.48, b:.30, numMax:15, lunMax:9,  inset:3},
+  medium: {pad:[12,14,12,10],hdr:44, mo:30,  ic:16, sun:13,  sunGap:4,   wdH:22, wd:13,  gap:2, hint:11,  mH:2,   mV:1, ovl:0, rad:10, a:.48, b:.30, numMax:20, lunMax:10, inset:4},
+  large:  {pad:[16,18,16,14],hdr:56, mo:38,  ic:19, sun:15,  sunGap:5,   wdH:26, wd:15,  gap:4, hint:11,  mH:2,   mV:1, ovl:0, rad:12, a:.48, b:.30, numMax:25, lunMax:12, inset:4},
+};
+const NUM_MIN = 6, LUN_MIN = 4.5;
+const reserved = c => c.pad[1] + c.hdr + c.wdH + c.gap + c.pad[3];
+const cellNeed = c => NUM_MIN * 1.17 + LUN_MIN * 1.17 - c.ovl + 2 * c.mV;
+function sizeClass(w, h) {
+  if (w < 170 || h < 170) return 'tiny';
+  if (w < 240 || h < 250) return 'small';
+  if (w < 310 || h < 320) return 'medium';
+  return 'large';
+}
+function spec(w, h, rows) {
+  let cls = sizeClass(w, h), c = CHROME[cls];
+  if (cls === 'tiny' && (h - reserved(c)) / rows < cellNeed(c)) { cls = 'micro'; c = CHROME.micro; }
+  const rowH = (h - reserved(c)) / rows;
+  const colW = (w - c.pad[0] - c.pad[2]) / 7 - 2 * c.mH;
+  const inner = rowH - 2 * c.mV;
+  const num = Math.max(NUM_MIN, Math.min(inner * c.a, colW / 1.2, c.numMax));
+  const lun = Math.max(LUN_MIN, Math.min(inner * c.b, colW / 2.1, c.lunMax));
+  const need = num * 1.17 + lun * 1.17 - c.ovl;
+  return {cls, c, rowH, colW, inner, num, lun, need, lunarVisible: need <= inner + 0.01};
+}
+
+// ---- v3 agenda chrome (DESIGN_2X4.md §4). Keyed by the month pane's class. ----
+const AG = {
+  micro: {hdr:13, ttl:10, lun:6, gap:1.5, rowH:12, pipW:2,   pipH:8,  pipR:1,    pipGap:3,   time:7,   timeW:33, tGap:2.5, title:8.5,  moreH:9,  more:7,   p:8.5,  s:6.5, chipH:12, chip:7,  G:[4,.5,4.5], dvInset:2},
+  tiny:  {hdr:16, ttl:12, lun:7, gap:2,   rowH:13, pipW:2.5, pipH:9,  pipR:1.25, pipGap:3.5, time:7.5, timeW:36, tGap:3,   title:9,    moreH:10, more:7.5, p:9,    s:7,   chipH:14, chip:8,  G:[4,.5,4.5], dvInset:2},
+  small: {hdr:22, ttl:16, lun:9, gap:3,   rowH:20, pipW:3,   pipH:13, pipR:1.5,  pipGap:5,   time:9.5, timeW:45, tGap:4,   title:11.5, moreH:13, more:9.5, p:11.5, s:9,   chipH:20, chip:10, G:[6,.5,7.5], dvInset:3},
+};
+const MAX_ROWS = 8;
+const MIN_AGENDA = {micro:100, tiny:100, small:140};
+const gutter = t => AG[t].G[0] + AG[t].G[1] + AG[t].G[2];
+
+// Size selection (§3). Returns null for month-only.
+function splitSpec(w, h, rows) {
+  if (h >= 250) return null;
+  const s = spec(h, h, rows);                  // month pane = the h×h month widget
+  const t = s.cls;                             // micro | tiny | small (h < 250 ⇒ never medium)
+  const G = gutter(t), agW = w - h - G;
+  if (agW < MIN_AGENDA[t]) return null;
+  const a = AG[t], c = s.c;
+  const calW = h - c.pad[0] - c.pad[2];
+  const contentH = h - c.pad[1] - c.pad[3];
+  const listH = contentH - a.hdr - a.gap;
+  const fitAll = Math.min(MAX_ROWS, Math.floor(listH / a.rowH));
+  const fitMore = Math.min(MAX_ROWS - 1, Math.floor((listH - a.moreH) / a.rowH));
+  return {s, t, a, G, agW, calW, contentH, listH, fitAll, fitMore};
+}
+
+// ---- Data ----
+const L = ["初一","初二","初三","初四","初五","初六","初七","初八","初九","初十","十一","十二","十三","十四","十五",
+           "十六","十七","十八","十九","二十","廿一","廿二","廿三","廿四","廿五","廿六","廿七","廿八","廿九","三十"];
+const STARTS = [[new Date(2026,10,9),"十月"],[new Date(2026,11,9),"冬月"],[new Date(2027,0,8),"腊月"],[new Date(2027,1,6),"正月"]];
+function lunarParts(d) { let s = STARTS[0]; for (const t of STARTS) if (d >= t[0]) s = t; return [s[1], Math.round((d - s[0]) / 864e5)]; }
+function lunar(d) { const [m, i] = lunarParts(d); return i === 0 ? m : L[i]; }
+function lunarFull(d) { const [m, i] = lunarParts(d); return m + L[i]; }
+function month(y, m, today) {
+  const first = new Date(y, m, 1), start = new Date(y, m, 1 - first.getDay());
+  const days = new Date(y, m + 1, 0).getDate(), rows = Math.ceil((first.getDay() + days) / 7), cells = [];
+  for (let i = 0; i < rows * 7; i++) {
+    const d = new Date(start); d.setDate(start.getDate() + i);
+    cells.push({d: d.getDate(), l: lunar(d), adj: d.getMonth() !== m, we: d.getDay() === 0 || d.getDay() === 6,
+                today: today && d.getMonth() === m && d.getDate() === today});
+  }
+  return {title: first.toLocaleString('en', {month: 'short'}).toUpperCase(), rows, cells};
+}
+const DEC = month(2026, 11, 5), TODAY = new Date(2026, 11, 5);
+// Google Calendar palette (DISPLAY_COLOR), sorted: all-day first, then by start.
+const EVENTS = [
+  {t:null,       title:"Mom's birthday",               col:'#8E24AA'},
+  {t:null,       title:'Union Square Holiday Market', col:'#33B679'},
+  {t:'8:30 AM',  title:'Run · Hudson River Park',      col:'#039BE5'},
+  {t:'10:00 AM', title:'Coffee with Priya',            col:'#F6BF26'},
+  {t:'12:30 PM', title:"Brunch at Jack's Wife Freda, West Village", col:'#F4511E'},
+  {t:'2:00 PM',  title:"Kids' soccer – Pier 40",      col:'#0B8043'},
+  {t:'4:15 PM',  title:'Sunset walk',                  col:'#7986CB'},
+  {t:'7:30 PM',  title:'Dinner reservation',           col:'#D50000'},
+];
+
+// ---- Render ----
+const f = v => +v.toFixed(2);
+const TAPS = new URLSearchParams(location.search).has('taps');
+function calInner(s, mon, k, loc) {
+  const c = s.c, px = v => f(v * k) + 'px';
+  const times = loc ? ['7:04 AM', '4:29 PM'] : ['--:--', '--:--'];
+  const compact = s.cls === 'tiny' || s.cls === 'micro';
+  const hint = loc ? '' : `<div class="hint" style="font-size:${px(c.hint)};margin-right:${px(c.sunGap + 1)};margin-top:${px(0.5)}">${compact ? 'Set<br>location' : 'Set location'}</div>`;
+  const sunRow = (p, t, top) => `<div class="${loc ? '' : 'na'}" style="font-size:${px(c.sun)};height:${['tiny','micro','small'].includes(s.cls) ? px(c.hdr / 2) : 'auto'};margin-top:${px(top)}">${icon(p, f(c.ic * k))}<span style="margin-left:${px(c.sunGap)}">${t}</span></div>`;
+  const sunTop = s.cls === 'medium' ? 2 : s.cls === 'large' ? 3 : 0;
+  const cells = mon.cells.map(x => {
+    const inner = `<span class="n" style="font-size:${px(s.num)}">${x.d}</span>${s.lunarVisible ? `<span class="l" style="font-size:${px(x.l.length > 2 ? Math.min(s.lun, s.colW / 3.1) : s.lun)};margin-top:${px(-c.ovl)}">${x.l}</span>` : ''}`;
+    const cls = `c${x.adj ? ' adj' : x.we ? ' we' : ''}`;
+    return compact
+      ? `<div class="${cls}" style="margin:${px(c.mV)} ${px(c.mH)}"><div class="c${x.today ? ' today' : ''}" style="max-width:100%;max-height:100%;padding:${px(0.5)} ${px(1)};border-radius:${px(c.rad)}">${inner}</div></div>`
+      : `<div class="${cls}${x.today ? ' today' : ''}" style="margin:${px(c.mV)} ${px(c.mH)};border-radius:${px(c.rad)}">${inner}</div>`;
+  }).join('');
+  return `<div class="hd" style="height:${px(c.hdr)};padding:0 ${px(c.inset)}">
+      <div class="mo" style="font-size:${px(c.mo)}">${mon.title}</div>
+      <div class="rt">${hint}<div class="sun">${sunRow(SUNRISE, times[0], 0)}${sunRow(SUNSET, times[1], sunTop)}</div></div>
+    </div>
+    <div class="wd" style="height:${px(c.wdH)};margin-bottom:${px(c.gap)}">${['Su','Mo','Tu','We','Th','Fr','Sa'].map(d => `<span style="font-size:${px(c.wd)}">${d}</span>`).join('')}</div>
+    <div class="gr" style="grid-template-rows:repeat(${mon.rows},1fr)">${cells}</div>`;
+}
+const radius = (w, h) => Math.min(24, Math.min(w, h) * 0.16);
+
+function agenda(sp, k, state, events) {
+  const a = sp.a, px = v => f(v * k) + 'px';
+  const wk = TODAY.toLocaleString('en', {weekday: 'short'}).toUpperCase();
+  const head = `<div class="ah" style="height:${px(a.hdr)};margin-bottom:${px(a.gap)}">
+      <div class="d" style="font-size:${px(a.ttl)}"><span class="wk">${wk}</span> ${TODAY.getDate()}</div>
+      <div class="lu" style="font-size:${px(a.lun)}">${lunarFull(TODAY)}</div></div>`;
+  let body, shown = 0, more = 0;
+  const tapRow = sp.t === 'small' && TAPS ? ' tap' : '';
+  if (state === 'events') {
+    if (events.length <= sp.fitAll) shown = events.length; else { shown = sp.fitMore; more = events.length - shown; }
+    body = events.slice(0, shown).map(e => `<div class="ev${tapRow}" style="height:${px(a.rowH)}">
+        <div class="pip" style="width:${px(a.pipW)};height:${px(a.pipH)};border-radius:${px(a.pipR)};background:${e.col};margin-right:${px(a.pipGap)}"></div>
+        <div class="tm${e.t ? '' : ' ad'}" style="font-size:${px(a.time)};width:${px(a.timeW)};margin-right:${px(a.tGap)}">${e.t || 'All day'}</div>
+        <div class="tt" style="font-size:${px(a.title)}">${e.title}</div></div>`).join('')
+      + (more ? `<div class="more" style="height:${px(a.moreH)};font-size:${px(a.more)};padding-left:${px(a.pipW + a.pipGap)}">+${more} more</div>` : '');
+  } else {
+    const txt = {
+      empty:  {p: 'No events today', pc: 'var(--lunar)'},
+      nocal:  {p: 'No calendars', s: 'Sync a Google account<br>to see events here'},
+      denied: {p: "See today's events", s: 'Calendar access is off', chip: 'Allow access'},
+    }[state];
+    body = `<div class="es" style="padding-bottom:${px(a.hdr / 2)}">
+      <div class="p" style="font-size:${px(a.p)};${txt.pc ? 'color:' + txt.pc : ''}">${txt.p}</div>
+      ${txt.s ? `<div class="s" style="font-size:${px(a.s)};margin-top:${px(2)}">${txt.s}</div>` : ''}
+      ${txt.chip ? `<div class="chip" style="font-size:${px(a.chip)};height:${px(a.chipH)};padding:0 ${px(a.chipH / 2)};border-radius:${px(a.chipH / 2)};margin-top:${px(5)}">${txt.chip}</div>` : ''}
+    </div>`;
+  }
+  return {html: `<div class="ag${TAPS ? ' tap' : ''}">${head}<div class="ls">${body}</div></div>`, shown, more};
+}
+
+function widget({w, h, k, state = 'events', events = EVENTS, loc = true, label, id, note = ''}) {
+  const rows = DEC.rows, px = v => f(v * k) + 'px';
+  const sp = splitSpec(w, h, rows);
+  let box, cap;
+  if (!sp) {
+    const s = spec(w, h, rows), c = s.c;
+    box = `<div class="w${TAPS ? ' tap' : ''}" style="width:${px(w)};height:${px(h)};border-radius:${px(radius(w, h))};padding:${px(c.pad[1])} ${px(c.pad[2])} ${px(c.pad[3])} ${px(c.pad[0])}">${calInner(s, DEC, k, loc)}</div>`;
+    cap = `<b>${label}</b> — ${w}×${h} dp, k=${k}
+mode <b>month-only</b> (${h >= 250 ? 'h ≥ 250' : `agenda would be ${f(w - h - gutter(spec(h, h, rows).cls))} dp < ${MIN_AGENDA[spec(h, h, rows).cls]}`}), class <b>${s.cls}</b>
+number ${f(s.num)} dp, lunar ${f(s.lun)} dp, stack ${f(s.need)} ≤ ${f(s.inner)} ${s.lunarVisible ? '<span class="ok">fits</span>' : '<span class="bad">CLIPS</span>'}`;
+  } else {
+    const s = sp.s, c = s.c, a = sp.a;
+    const ag = agenda(sp, k, state, events);
+    box = `<div class="w split" style="width:${px(w)};height:${px(h)};border-radius:${px(radius(w, h))};padding:${px(c.pad[1])} ${px(c.pad[2])} ${px(c.pad[3])} ${px(c.pad[0])}">
+      <div class="cal${TAPS ? ' tap' : ''}" style="width:${px(sp.calW)}">${calInner(s, DEC, k, loc)}</div>
+      <div class="dv" style="width:${px(a.G[1])};margin:${px(a.dvInset)} ${px(a.G[2])} ${px(a.dvInset)} ${px(a.G[0])}"></div>
+      ${ag.html}</div>`;
+    cap = `<b>${label}</b> — ${w}×${h} dp, k=${k}
+mode <b>split</b>, month pane ${sp.calW}×${sp.contentH} dp (= ${h}×${h} month, class <b>${s.cls}</b>), gutter ${sp.G}, agenda <b>${f(sp.agW)}</b> dp
+number ${f(s.num)} dp, lunar ${f(s.lun)} dp, stack ${f(s.need)} ≤ ${f(s.inner)} ${s.lunarVisible ? '<span class="ok">fits</span>' : '<span class="bad">CLIPS</span>'}
+list ${f(sp.listH)} dp: rows ${a.rowH} dp → ${sp.fitAll} without overflow / ${sp.fitMore} + “more”${state === 'events' ? ` · showing ${ag.shown}${ag.more ? ` + “+${ag.more} more”` : ''}` : ` · state <b>${state}</b>`}`;
+  }
+  return `<figure id="${id}">${box}<figcaption class="x">${cap}${note ? '\n' + note : ''}</figcaption></figure>`;
+}
+
+const GROUPS = [
+  ['g-2x4', '2x4 with events (overflow)', [
+    {id:'m-2x4', w:250, h:110, k:2.625, label:'2x4 nominal (70·4−30 × 70·2−30), 8 events'},
+  ]],
+  ['g-states', '2x4 states', [
+    {id:'m-2x4-empty', w:250, h:110, k:2.625, state:'empty', label:'Granted, no events today'},
+    {id:'m-2x4-denied', w:250, h:110, k:2.625, state:'denied', label:'READ_CALENDAR not granted'},
+    {id:'m-2x4-nocal', w:250, h:110, k:2.625, state:'nocal', label:'Granted, no visible calendars'},
+  ]],
+  ['g-compare', '2x2 month-only next to 2x4 split (same density)', [
+    {id:'m-2x2', w:110, h:110, k:2.625, label:'2x2'},
+    {id:'m-3x2', w:180, h:110, k:2.625, label:'3x2 (stays month-only)'},
+    {id:'m-2x4-b', w:250, h:110, k:2.625, events: EVENTS.slice(1, 6), label:'2x4, 5 events (all fit)'},
+  ]],
+  ['g-fold', 'Cover vs inner 2x4 (cell sizes assumed, not measured)', [
+    {id:'m-cover-2x4', w:236, h:112, k:2.625, label:'Fold cover 2x4 (assumed 236×112)'},
+    {id:'m-inner-2x4', w:330, h:140, k:2.25, label:'Fold inner 2x4 (assumed 330×140)'},
+  ]],
+  ['g-roomy', 'Roomy split vs month-only at 3 cells tall', [
+    {id:'m-6x3', w:390, h:180, k:2.625, label:'6x3 → roomy split (per-row taps)'},
+    {id:'m-5x3', w:320, h:180, k:2.625, label:'5x3 → month-only (agenda would be 126 < 140)'},
+  ]],
+  ['g-zoom', '2x4 zoomed ×5 (inspection only)', [
+    {id:'m-2x4-zoom', w:250, h:110, k:5, label:'2x4 ×5'},
+  ]],
+];
+const only = new URLSearchParams(location.search).get('only');
+const out = document.getElementById('out');
+if (only) document.body.classList.add('solo');
+for (const [gid, title, items] of GROUPS) {
+  if (only && only !== gid) continue;
+  out.insertAdjacentHTML('beforeend', `<h2>${title}</h2><div class="row" id="${gid}">${items.map(widget).join('')}</div>`);
+}
+console.log(GROUPS.flatMap(g => g[2]).map(m => { const sp = splitSpec(m.w, m.h, DEC.rows);
+  return [m.id, m.w, m.h, sp ? 'split ' + sp.t : 'month', sp ? f(sp.agW) : '-', sp ? sp.fitAll + '/' + sp.fitMore : '-'].join('\t'); }).join('\n'));
+</script>
+</body>
+</html>

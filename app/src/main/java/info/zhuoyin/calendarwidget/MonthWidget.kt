@@ -10,19 +10,21 @@ import android.content.Intent
 import android.location.Location
 import android.location.LocationManager
 import android.os.Bundle
+import info.zhuoyin.calendarwidget.core.AgendaDay
 import info.zhuoyin.calendarwidget.core.WeekStart
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.concurrent.Executors
 
 class MonthWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
-        update(context, appWidgetIds)
+        update(context, appWidgetIds, goAsync())
         schedule(context)
         WidgetLocation.subscribe(context)
     }
 
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) {
-        update(context, intArrayOf(id))
+        update(context, intArrayOf(id), goAsync())
     }
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
@@ -41,7 +43,7 @@ class MonthWidget : AppWidgetProvider() {
             LOCATION -> {
                 @Suppress("DEPRECATION")
                 val fix = intent.getParcelableExtra<Location>(LocationManager.KEY_LOCATION_CHANGED)
-                if (fix != null && WidgetLocation.store(context, fix)) update(context)
+                if (fix != null && WidgetLocation.store(context, fix)) update(context, pending = goAsync())
             }
             MIDNIGHT, Intent.ACTION_DATE_CHANGED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED,
             Intent.ACTION_LOCALE_CHANGED, Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
@@ -66,13 +68,27 @@ class MonthWidget : AppWidgetProvider() {
             return WeekStart.entries.find { it.name == name } ?: WeekStart.SUNDAY
         }
 
-        fun update(context: Context, ids: IntArray = ids(context)) {
+        private val updates = Executors.newSingleThreadExecutor()
+
+        fun update(context: Context, ids: IntArray = ids(context), pending: PendingResult? = null) {
+            val app = context.applicationContext
+            updates.execute {
+                try {
+                    render(app, ids)
+                } finally {
+                    pending?.finish()
+                }
+            }
+        }
+
+        private fun render(context: Context, ids: IntArray) {
             val manager = AppWidgetManager.getInstance(context)
             val zone = ZoneId.systemDefault()
             val today = LocalDate.now(zone)
             val location = WidgetLocation.latest(context)
+            val agenda = lazy { DeviceAgenda.read(context, AgendaDay(today, zone)) }
             for (id in ids) {
-                val views = WidgetViews(context, id, today, zone, weekStart(context, id), location)
+                val views = WidgetViews(context, id, today, zone, weekStart(context, id), location, agenda)
                 manager.updateAppWidget(id, views.forOptions(manager.getAppWidgetOptions(id)))
             }
         }

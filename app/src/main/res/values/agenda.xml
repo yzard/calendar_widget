@@ -1,0 +1,19 @@
+<resources>
+    <integer name="month_weight">44</integer>
+    <dimen name="agenda_divider_width">0.5dp</dimen>
+    <color name="cw_divider">#2C2C2E</color>
+    <color name="cw_today_bg">#F2455C</color>
+    <string name="agenda_all_day">All day</string>
+    <string name="agenda_no_title">(No title)</string>
+    <string name="agenda_empty">No events today</string>
+    <string name="agenda_no_calendars">No calendars</string>
+    <string name="agenda_sync">Sync a Google account\nto see events here</string>
+    <string name="agenda_permission">See today\'s events</string>
+    <string name="agenda_off">Calendar access is off</string>
+    <string name="agenda_allow">Allow access</string>
+    <string name="agenda_unavailable">Calendar unavailable</string>
+    <plurals name="agenda_more">
+        <item quantity="one">+%d more</item>
+        <item quantity="other">+%d more</item>
+    </plurals>
+</resources>

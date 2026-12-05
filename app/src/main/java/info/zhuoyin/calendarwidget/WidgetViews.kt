@@ -33,10 +33,11 @@ private val lunar = LunarCalendar { date ->
 internal class WidgetViews(
     private val context: Context,
     id: Int,
-    today: LocalDate,
+    private val today: LocalDate,
     zone: ZoneId,
     first: WeekStart,
     private val location: Coordinates?,
+    private val agenda: Lazy<DeviceAgenda>,
 ) {
     private val grid = MonthGrid.create(today, first, lunar)
     private val times = location?.let { SolarTimes.calculate(today, zone, it) }
@@ -54,15 +55,13 @@ internal class WidgetViews(
                 .orEmpty().filter { it.width > 0 && it.height > 0 }.distinct()
             if (reported.isEmpty()) {
                 return RemoteViews(fallbackSizes.associateWith { bounds ->
-                    val size = if (bounds == fallbackSizes.first()) LayoutSize.MICRO
-                        else LayoutSize.forBounds(bounds.width, bounds.height, grid.weeks.size)
-                    render(bounds.width, bounds.height, size)
+                    render(bounds.width, bounds.height, forceMicro = bounds == fallbackSizes.first())
                 })
             }
-            // Keep both extremes when a host supplies more sizes than the parcel budget.
-            val sizes = if (reported.size <= 8) reported else {
+            // Android accepts up to 16 reported sizes in one RemoteViews.
+            val sizes = if (reported.size <= 16) reported else {
                 val ordered = reported.sortedBy { it.width * it.height }
-                (0..7).map { ordered[it * ordered.lastIndex / 7] }
+                (0..15).map { ordered[it * ordered.lastIndex / 15] }
             }
             return RemoteViews(sizes.associateWith { render(it.width, it.height) })
         }
@@ -74,10 +73,28 @@ internal class WidgetViews(
         return RemoteViews(landscape, portrait)
     }
 
-    private fun render(width: Float, height: Float,
-        size: LayoutSize = LayoutSize.forBounds(width, height, grid.weeks.size)): RemoteViews {
-        val metrics = CellMetrics(size, width, height, grid.weeks.size)
-        val view = RemoteViews(context.packageName, size.layout)
+    private fun render(width: Float, height: Float, forceMicro: Boolean = false): RemoteViews {
+        val split = SplitLayout.forBounds(width, height, grid.weeks.size)
+        val size = if (forceMicro) LayoutSize.MICRO else LayoutSize.forBounds(
+            if (split == null) width else height, height, grid.weeks.size)
+        val view = RemoteViews(context.packageName, split?.layout ?: size.layout)
+        var monthWidth = width
+        if (split != null) {
+            val padding = 2 * size.sidePadding
+            val available = width - padding - split.gutter
+            val paneWidth = if (Build.VERSION.SDK_INT >= 31) {
+                (height - padding).also {
+                    view.setViewLayoutWidth(R.id.month_pane, it, TypedValue.COMPLEX_UNIT_DIP)
+                }
+            } else available * .44f
+            monthWidth = paneWidth + padding
+            // The split card supplies the same padding and background as the included month.
+            view.setInt(R.id.month_pane, "setBackgroundResource", 0)
+            view.setViewPadding(R.id.month_pane, 0, 0, 0, 0)
+            AgendaViews(context, clock).bind(view, split, today, lunar.convert(today).fullLabel,
+                available - paneWidth, height, size.sidePadding, agenda.value)
+        }
+        val metrics = CellMetrics(size, monthWidth, height, grid.weeks.size)
         view.setOnClickPendingIntent(android.R.id.background, calendarTap)
         view.setOnClickPendingIntent(R.id.sun_box, if (location == null) settingsTap else calendarTap)
         view.setViewVisibility(R.id.location_hint, if (location == null) View.VISIBLE else View.GONE)
@@ -137,7 +154,7 @@ internal class WidgetViews(
 
     companion object {
         private val fallbackSizes = listOf(SizeF(96f, 96f), SizeF(110f, 110f), SizeF(180f, 110f),
-            SizeF(110f, 180f), SizeF(180f, 180f), SizeF(250f, 250f), SizeF(320f, 320f))
+            SizeF(110f, 180f), SizeF(230f, 100f), SizeF(180f, 180f), SizeF(250f, 250f), SizeF(320f, 320f))
         private val rows = intArrayOf(R.id.row0, R.id.row1, R.id.row2, R.id.row3, R.id.row4, R.id.row5)
         private val headers = intArrayOf(R.id.wd0, R.id.wd1, R.id.wd2, R.id.wd3, R.id.wd4, R.id.wd5, R.id.wd6)
     }

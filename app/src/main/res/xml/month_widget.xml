@@ -9,4 +9,4 @@
     android:widgetFeatures="reconfigurable"
     android:configure="info.zhuoyin.calendarwidget.SettingsActivity"
     android:description="@string/widget_description"
-    android:updatePeriodMillis="0" />
+    android:updatePeriodMillis="1800000" />

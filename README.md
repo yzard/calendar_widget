@@ -1,15 +1,15 @@
 # Calendar Widget
 
-Calendar Widget shows the current month, Chinese lunar dates, and local sunrise and sunset on an Android home screen. It supports Android 8.0 (API 26) and later. The app calculates both calendars and sun times offline.
+Calendar Widget shows the current month, Chinese lunar dates, and local sunrise and sunset on an Android home screen. It supports Android 8.0 (API 26) and later. The app calculates lunar dates and sun times offline. A wide, short widget also shows today’s events from the device calendar.
 
 The widget starts at 4×4 home-screen cells. It can shrink to 2×2 or grow in either direction. All sizes show the month, sun times, weekdays, dates, lunar labels, red weekends, and today’s highlight.
 
-| Android 15 launcher | 2×2 cells | 4×4 cells |
-|---|---|---|
-| Narrow cover profile | [Cover 2×2](docs/screenshots/cover-2x2.png) | [Cover 4×4](docs/screenshots/cover-4x4.png) |
-| Wider inner profile | [Inner 2×2](docs/screenshots/inner-2x2.png) | [Inner 4×4](docs/screenshots/inner-4x4.png) |
+| Android 15 profile | 2×2 month | 2×4 split at the design size | 2×4 split in Launcher3 landscape | 4×4 month |
+|---|---|---|---|---|
+| Cover, 420 dpi | [Cover 2×2](docs/screenshots/cover-2x2.png) | [236×112 dp](docs/screenshots/cover-2x4.png) | [Cover 2×4](docs/screenshots/cover-2x4-launcher.png) | [Cover 4×4](docs/screenshots/cover-4x4.png) |
+| Inner, 360 dpi | [Inner 2×2](docs/screenshots/inner-2x2.png) | [330×140 dp](docs/screenshots/inner-2x4.png) | [Inner 2×4](docs/screenshots/inner-2x4-launcher.png) | [Inner 4×4](docs/screenshots/inner-4x4.png) |
 
-These screenshots show January 2027, a six-row month, with a simulated New York location.
+The captures show December 5, 2026 on two emulators with a simulated New York location. An Android widget host supplied the exact design sizes.
 
 ## Build and install
 
@@ -60,13 +60,31 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 4. To show sunrise and sunset, tap **Use device location** and choose a permission level.
 5. Tap **Save** to place the 4×4 widget.
 6. Touch and hold the widget until the resize handles appear.
-7. Drag a side handle inward until the widget spans two columns.
-8. Drag the top or bottom handle inward until it spans two rows.
+7. Drag the top or bottom handle inward until the widget spans two rows.
+8. For a 2×2 month, shrink the width to two columns. For a 2×4 split, keep four columns.
 9. Tap outside the widget to finish.
 
 The add screen saves the week start for that widget. Launchers that support widget reconfiguration can reopen this screen. Opening Calendar Widget from the app drawer and tapping **Save** applies the choice to all widgets and sets the default for new ones.
 
 Tap the calendar grid to open the current date in Google Calendar. If Google Calendar cannot handle the request, the widget tries other installed calendar apps. The receiving app controls its calendar view.
+
+## Today’s events
+
+Open Calendar Widget settings and tap **Allow access** to grant the Android calendar permission (`READ_CALENDAR`). The month and sun times work without calendar access.
+
+Enable calendar sync for your Google account and make its calendar visible on the device. Other visible device calendars work too. The widget reads occurrences from Android’s CalendarContract, including recurring events. It uses no Google sign-in or network permission.
+
+The agenda includes events that overlap today in the phone’s time zone. It skips hidden calendars and declined invitations. All-day events use the calendar date stored in UTC. Events that span the entire local day also appear as **All day**. These entries come first, in title order.
+
+Timed events follow in start-time order. An event that began yesterday shows a dash and its end time, such as **–7:10 AM**. An event that continues into tomorrow shows its start time. Times follow the system clock format. When the list is full, **+N more** counts the remaining events.
+
+Tap the compact agenda to open today in your calendar app. On a roomier split, tap an event to open its details.
+
+| Agenda message | What to do |
+|---|---|
+| See today’s events / Allow access | Tap the agenda to request permission. If Android blocked further prompts, enable Calendar in app permissions. |
+| No calendars | Add or sync a calendar account and make a calendar visible. |
+| No events today | Tap to open today. The visible calendars have no matching events. |
 
 ## Location and refresh
 
@@ -76,7 +94,7 @@ Without permission, the widget uses saved coordinates. Without a saved location,
 
 For updates while traveling, open **Open app permissions** and select **Location → Allow all the time** if Android offers it. The widget then receives location fixes from other location clients. Travel updates depend on Android delivering a fix. Without background access, open the app to refresh the saved coordinates.
 
-The widget schedules an inexact alarm for the next local midnight. Android can delay delivery during sleep. Date, time, time zone, locale, boot, and location events also refresh the widget. The app needs neither internet access nor calendar access.
+The widget schedules an inexact alarm for the next local midnight. Android can delay delivery during sleep. Date, time, time zone, locale, boot, and location events also refresh the widget. Granting calendar permission refreshes the agenda immediately. Android also requests a refresh every 30 minutes and can delay it during sleep.
 
 ## Calendar and layout
 
@@ -85,6 +103,10 @@ The JVM tests use the same pure Kotlin lunar table as the widget. The table enco
 The offline solar calculation uses NOAA’s fractional-year equations and a 90.833° zenith. On December 5, 2026, the U.S. Naval Observatory gives 07:05 and 16:29 EST for New York. The tests allow three minutes for this approximation. Terrain and weather can affect observed times. If the sun does not rise or set that day, its time shows `--:--`. [NOAA equations](https://gml.noaa.gov/grad/solcalc/solareqns.PDF) · [U.S. Naval Observatory reference](https://aa.usno.navy.mil/api/rstt/oneday?date=2026-12-05&coords=40.7128%2C-74.0060&tz=-5)
 
 The launcher determines how much space each cell occupies. The widget uses that space in density-independent pixels (dp) to choose a layout. Android 12 and later support a set of layouts for the sizes a launcher reports. Earlier versions use the portrait and landscape bounds.
+
+The split uses the month layout for a square as tall as the widget. Below 170 dp tall, the split needs at least 109 dp of extra width. From 170 to under 250 dp tall, it needs 154 dp of extra width. At 250 dp tall or above, the month fills the widget. Actual launcher dimensions determine the result even when two launchers assign the same cell count.
+
+On Android 12 and later, the app uses the launcher’s reported sizes. If the launcher supplies none, eight fallback sizes include a 230×100 dp split. Android 8–11 divides the available pane space 44:56. [Split layout design](docs/design/v3/DESIGN_2X4.md)
 
 | Layout | When it applies | What changes |
 |---|---|---|
