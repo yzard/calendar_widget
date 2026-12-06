@@ -48,10 +48,15 @@ internal class AgendaDay(date: LocalDate, zone: ZoneId) {
 
 internal data class AgendaPage(val shown: Int, val more: Int) {
     companion object {
-        fun fit(count: Int, listHeight: Int, rowHeight: Int, moreHeight: Int): AgendaPage {
-            val capacity = (listHeight / rowHeight).coerceIn(0, 8)
-            if (count <= capacity) return AgendaPage(count, 0)
-            val shown = ((listHeight - moreHeight) / rowHeight).coerceIn(0, 7)
+        const val MAX_ROWS = 8
+
+        fun fit(count: Int, heights: List<Int>, listHeight: Int, moreHeight: Int): AgendaPage {
+            if (count <= MAX_ROWS && heights.sum() <= listHeight) return AgendaPage(count, 0)
+            var remaining = listHeight - moreHeight
+            val shown = heights.take(MAX_ROWS - 1).takeWhile { height ->
+                remaining -= height
+                remaining >= 0
+            }.size
             return AgendaPage(shown, count - shown)
         }
     }

@@ -52,9 +52,11 @@ class TodayAgendaTest {
     }
 
     @Test fun overflowReservesAWholeFooterAndCapsRows() {
-        assertEquals(AgendaPage(6, 0), AgendaPage.fit(6, 83, 13, 10))
-        assertEquals(AgendaPage(5, 3), AgendaPage.fit(8, 83, 13, 10))
-        assertEquals(AgendaPage(8, 0), AgendaPage.fit(8, 300, 13, 10))
-        assertEquals(AgendaPage(7, 8), AgendaPage.fit(15, 300, 13, 10))
+        val heights = listOf(16, 31, 16, 16, 16, 16, 16, 16)
+        assertEquals(AgendaPage(3, 0), AgendaPage.fit(3, heights.take(3), 63, 12))
+        assertEquals(AgendaPage(2, 1), AgendaPage.fit(3, heights.take(3), 62, 12))
+        assertEquals(AgendaPage(0, 3), AgendaPage.fit(3, heights.take(3), 20, 12))
+        assertEquals(AgendaPage(8, 0), AgendaPage.fit(8, heights, 300, 12))
+        assertEquals(AgendaPage(7, 8), AgendaPage.fit(15, heights, 300, 12))
     }
 }

@@ -11,24 +11,28 @@
     <color name="cw_text">#FFFFFF</color>
     <color name="cw_weekend">#FF453A</color>
     <color name="cw_lunar">#A8A8AD</color>
-    <color name="cw_lunar_weekend">#D2675F</color>
     <color name="cw_dim">#4A4A4E</color>
-    <color name="cw_dim_lunar">#46464A</color>
-    <color name="cw_today_lunar">#F2FFFFFF</color>
 
     <style name="WidgetSurface" />
     <style name="SettingsTheme" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:colorAccent">@color/cw_today_bg</item>
         <item name="android:windowBackground">#0B0B0D</item>
     </style>
-    <style name="WidgetText">
+    <style name="WidgetTextBase">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:fontFamily">sans-serif</item>
         <item name="android:includeFontPadding">false</item>
         <item name="android:fallbackLineSpacing" tools:targetApi="p">false</item>
-        <item name="android:maxLines">1</item>
         <item name="android:textColor">@color/cw_text</item>
+    </style>
+    <style name="WidgetText" parent="WidgetTextBase">
+        <item name="android:maxLines">1</item>
+    </style>
+    <style name="WidgetText.AgendaChip">
+        <item name="android:gravity">center</item>
+        <item name="android:background">@drawable/agenda_chip</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
     </style>
     <style name="WidgetText.Weekday">
         <item name="android:layout_width">0dp</item>
@@ -36,9 +40,7 @@
         <item name="android:layout_weight">1</item>
         <item name="android:gravity">center</item>
         <item name="android:fontFamily">sans-serif-medium</item>
-    </style>
-    <style name="WidgetText.Weekday.Compact">
-        <item name="android:letterSpacing">-0.025</item>
+        <item name="android:letterSpacing">-0.03</item>
     </style>
     <style name="GridRow">
         <item name="android:layout_width">match_parent</item>

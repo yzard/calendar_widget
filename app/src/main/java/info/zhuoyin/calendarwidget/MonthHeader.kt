@@ -23,11 +23,11 @@ private enum class HeaderType(
     val inset: Float, val stackIcon: Float, val sun: Float, val hint: Float, val weekday: Float,
     val sunMax: Float, val standard: SunGaps, val tight: SunGaps,
 ) {
-    MICRO(10f, 9f, 7f, 2f, 8f, 1f, 7f, 6.5f, 5.5f, 6f, 8f, SunGaps(1f, 3f), SunGaps(.5f, 2f)),
-    TINY(12f, 11f, 7.5f, 3f, 9f, 2f, 8f, 7f, 6f, 6.5f, 9.5f, SunGaps(1.5f, 4f), SunGaps(1f, 2.5f)),
-    SMALL(16f, 14.5f, 10f, 4f, 12f, 3f, 10f, 9f, 7.5f, 8.5f, 12f, SunGaps(2f, 6f), SunGaps(1.5f, 4f)),
-    MEDIUM(30f, 27f, 16f, 8f, 20f, 4f, 16f, 13f, 11f, 13f, 17f, SunGaps(4f, 12f), SunGaps(2.5f, 8f)),
-    LARGE(38f, 34f, 20f, 8f, 24f, 4f, 19f, 15f, 11f, 15f, 20f, SunGaps(5f, 14f), SunGaps(3f, 10f)),
+    MICRO(11f, 10.5f, 7f, 2f, 8f, 1f, 6.5f, 6.5f, 5.5f, 6f, 9f, SunGaps(1f, 3f), SunGaps(.5f, 2f)),
+    TINY(14f, 13.5f, 7.5f, 3f, 9f, 2f, 8f, 7.5f, 6f, 6.8f, 11f, SunGaps(1.5f, 4f), SunGaps(1f, 2.5f)),
+    SMALL(18f, 17f, 10f, 4f, 12f, 3f, 11f, 9.4f, 7.5f, 10.5f, 14f, SunGaps(2f, 6f), SunGaps(1.5f, 4f)),
+    MEDIUM(32f, 29f, 16f, 8f, 20f, 4f, 17f, 14f, 11f, 14.5f, 19f, SunGaps(4f, 12f), SunGaps(2.5f, 8f)),
+    LARGE(40f, 36f, 20f, 8f, 24f, 4f, 19f, 16f, 11f, 17f, 22f, SunGaps(5f, 14f), SunGaps(3f, 10f)),
 }
 
 internal fun textWidth(text: String, size: Float, face: Typeface): Float =
@@ -71,7 +71,7 @@ private class HeaderFit(private val density: Float) {
     }
 
     fun selectRow(type: HeaderType, budget: Int, longest: String, cap: Float, rise: String, set: String): SunRow? {
-        val minimum = maxOf(type.minimum, ceil(1.3f * type.sun * 2) / 2)
+        val minimum = maxOf(type.minimum, ceil(1.3f * type.sun * 2) / 2, floor(.8f * cap * 2) / 2)
         fun fit(gaps: SunGaps): SunRow? {
             var row = SunRow(type.sun, gaps)
             val available = budget - rowWidth(row, rise, set)
@@ -79,7 +79,7 @@ private class HeaderFit(private val density: Float) {
             val month = monthSize(longest, available, cap, minimum)
             val sunBudget = budget - width(longest, month, Typeface.DEFAULT_BOLD)
             while (Build.VERSION.SDK_INT >= 31 && row.time < type.sunMax) {
-                val larger = row.copy(time = row.time + .5f)
+                val larger = row.copy(time = minOf(row.time + .5f, type.sunMax))
                 if (rowWidth(larger, rise, set) > sunBudget) break
                 row = larger
             }
@@ -157,8 +157,8 @@ internal fun bindMonthHeader(
     val column = gridWidth / 7
     val weekdaySize = when {
         language == WidgetLanguage.ZH -> column - 1
-        size.compact -> floor((column - 1) / 2.201f * 10) / 10
-        else -> floor((column - 2) / 2.276f * 10) / 10
+        size.compact -> floor((column - 1) / 2.186f * 10) / 10
+        else -> floor((column - 2) / 2.186f * 10) / 10
     }.coerceIn(1f, type.weekday)
     val ids = intArrayOf(R.id.wd0, R.id.wd1, R.id.wd2, R.id.wd3, R.id.wd4, R.id.wd5, R.id.wd6)
     grid.headers.forEachIndexed { index, day ->

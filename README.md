@@ -11,7 +11,7 @@ Sunrise and sunset share a right-aligned row when both times fit beside the long
 | Cover, 420 dpi | [Cover 2×2](docs/screenshots/lunar-after-cover-2x2-en.png) | [236×112 dp](docs/screenshots/cover-2x4.png) | [Cover 2×4](docs/screenshots/cover-2x4-launcher.png) | [Cover 4×4](docs/screenshots/cover-4x4.png) |
 | Inner, 360 dpi | [Inner 2×2](docs/screenshots/lunar-after-inner-2x2-en.png) | [330×140 dp](docs/screenshots/inner-2x4.png) | [Inner 2×4](docs/screenshots/inner-2x4-launcher.png) | [Inner 4×4](docs/screenshots/inner-4x4.png) |
 
-The captures show December 5, 2026 on two emulators with a simulated New York location. Launcher3 supplied the home-screen placements. A separate Android widget host supplied the exact design sizes. The split and 4×4 images in this table show the earlier design.
+The captures show December 5, 2026 on two emulators with a simulated New York location. Launcher3 supplied the home-screen placements. A separate Android widget host supplied the exact design sizes. This table shows earlier designs.
 
 ## Build and install
 
@@ -84,7 +84,7 @@ Tap the calendar grid to open the current date in Google Calendar. If Google Cal
 
 ## Today’s events
 
-The split shows today’s date in the month grid. The right pane uses its full height for events and centers the message when the list is empty. [Events](docs/screenshots/split-r3-events-after.png) · [No events](docs/screenshots/split-r3-empty-after.png) · [Calendar access off](docs/screenshots/split-r3-denied-after.png) · [No calendars](docs/screenshots/split-r3-no-calendars-after.png)
+The split shows today’s date in the month grid. Event titles follow the size of the day numbers. Times and the overflow count use smaller type. Long titles wrap, and the list shows only complete rows. The empty message uses the full height of the pane. [Events](docs/screenshots/r5-split-en-events.png) · [No events](docs/screenshots/r5-split-en-empty.png) · [Calendar access off](docs/screenshots/split-r3-denied-after.png) · [No calendars](docs/screenshots/split-r3-no-calendars-after.png)
 
 Open Calendar Widget settings and tap **Allow access** to grant the Android calendar permission (`READ_CALENDAR`). The month and sun times work without calendar access.
 
@@ -131,13 +131,13 @@ On Android 12 and later, the app uses the launcher’s reported sizes. If the la
 | Layout | When it applies | What changes |
 |---|---|---|
 | Tiny | Either dimension below 170 dp | Compact header, two-line location hint, and a highlight that fits today’s text |
-| Micro | Tiny with less than 11.54 dp per week after reserving 34 dp | Shorter header and smaller margins leave more room for lunar dates |
+| Micro | Tiny with less than 12.5 dp per week after reserving 32 dp | Shorter header and smaller margins leave more room for lunar dates |
 | Small | Remaining sizes below 240 dp wide or 250 dp tall | One-line location hint and more room between dates |
 | Medium | Remaining sizes below 310 dp wide or 320 dp tall | Larger header and date text, including the nominal 250×250 dp default |
 | Large | At least 310×320 dp | Largest text and wider margins for 5×5 and larger placements |
 
-At exactly 110×110 dp, a six-row month uses 4.56 dp lunar text. It measures about 12 pixels on the cover profile and 10 pixels on the inner profile. At that size, dense characters and dim adjacent-month dates are hard to read at a glance. Each lunar label stays on screen. Resizing outward makes it easier to read. Widget text uses dp so a larger system font setting cannot push a date off its row. [110 dp cover screenshot](docs/screenshots/cover-110dp.png) · [96 dp inner screenshot](docs/screenshots/inner-96dp.png)
+Lunar dates use the same color as their day numbers. Weekdays are white, weekends are red, and adjacent dates are dim. Both labels are white on today’s pink highlight. [2×2 before](docs/screenshots/r5-2x2-zh-before.png) · [2×2 after](docs/screenshots/r5-2x2-zh-after.png) · [4×4](docs/screenshots/r5-4x4-en.png)
 
-The lunar palette increases contrast for weekdays, weekends, adjacent dates, and today. At 110 dp the five-row lunar size stays at 5.47 dp and the six-row size stays at 4.56 dp. [Cover before](docs/screenshots/lunar-before-cover-110dp.png) · [Cover after](docs/screenshots/lunar-after-cover-110dp-en.png) · [Inner before](docs/screenshots/lunar-before-inner-110dp.png) · [Inner after](docs/screenshots/lunar-after-inner-110dp-en.png)
+At 110×110 dp, five weeks allow 8.49 dp day numbers and 5.94 dp lunar text. Six weeks use 7.05 dp and 4.93 dp. At 96×96 dp, a six-week month keeps the full month name and all 42 lunar labels. Hiding lunar dates gives the day numbers more space. [Six-week September](docs/screenshots/r5-2x2-en-six-row-96dp.png) · [Hidden lunar dates](docs/screenshots/r5-2x2-en-hidden-lunar.png) · [Size and spacing tables](docs/design/v8/DESIGN_TIGHT.md)
 
 The build evidence records JVM tests, lint, APK hashes, and emulator runs. The R2-01 note records the month tap on both Z Fold 8 screens. The latest visual tests used Android 15 emulators. Physical Fold and Android 8–11 launcher testing remain open. [Build evidence](docs/build_evidence.txt) · [R2-01 device report](docs/calendar_month_view.md)

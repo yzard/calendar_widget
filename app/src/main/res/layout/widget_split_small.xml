@@ -6,7 +6,7 @@
     android:layout_width="match_parent" android:layout_height="match_parent"
     android:baselineAligned="false" android:orientation="horizontal" android:layoutDirection="ltr"
     android:background="@drawable/bg_widget"
-    android:paddingHorizontal="8dp" android:paddingTop="8dp" android:paddingBottom="6dp">
+    android:paddingHorizontal="7dp" android:paddingTop="7dp" android:paddingBottom="5dp">
     <!-- API 31 sets the exact width at render time. Earlier hosts use the XML weight. -->
     <include layout="@layout/widget_small" android:id="@+id/month_pane"
         android:layout_width="0dp" android:layout_weight="@integer/month_weight" android:layout_height="match_parent" />

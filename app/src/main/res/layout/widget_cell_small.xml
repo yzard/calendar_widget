@@ -3,10 +3,10 @@
     android:layout_width="0dp"
     android:layout_height="match_parent"
     android:layout_weight="1"
-    android:layout_marginHorizontal="1.5dp"
-    android:layout_marginVertical="0.5dp"
+    android:layout_marginHorizontal="1dp"
+    android:layout_marginVertical="0dp"
     android:orientation="vertical"
     android:gravity="center">
-    <TextView android:id="@+id/cell_num" style="@style/WidgetText" android:textStyle="bold" />
-    <TextView android:id="@+id/cell_lunar" style="@style/WidgetText" />
+    <TextView android:id="@+id/cell_num" style="@style/WidgetText" android:letterSpacing="-0.03" android:textStyle="bold" />
+    <TextView android:id="@+id/cell_lunar" android:letterSpacing="-0.02" android:layout_marginTop="-2dp" style="@style/WidgetText" />
 </LinearLayout>

@@ -1,0 +1,523 @@
+<!doctype html>
+<!-- v8 / R5: bigger text, tighter grid, lunar in the same color as the Gregorian date.
+     Spec: DESIGN_TIGHT.md. 1 CSS px = 1 device px; k = device px per dp (2.625 cover/outer, 2.25 inner).
+     The ENGINE block is the reference implementation of every number in DESIGN_TIGHT.md.
+     ?only=<group> renders one group (used for the PNGs). ?tables prints the fit tables. -->
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>Calendar widget v8 – tight grid, bigger text, same-color lunar</title>
+<style>
+  html, body { margin:0; background:#2a2d34; color:#ddd; }
+  body { padding:16px; font:13px/1.35 Roboto, "Noto Sans CJK SC", "Microsoft YaHei", sans-serif; }
+  h1 { font-size:18px; margin:0 0 4px; color:#fff; }
+  h2 { font-size:15px; margin:22px 0 0; color:#fff; }
+  .row { display:flex; flex-wrap:wrap; gap:28px; align-items:flex-start; margin:10px 0 8px; }
+  figure { margin:0; }
+  figcaption { margin-top:6px; max-width:420px; font-size:12px; color:#bbb; white-space:pre-line; }
+  figcaption b { color:#fff; }
+  .bad { color:#ff6b6b; font-weight:700; } .ok { color:#7ddc8a; font-weight:700; }
+  .tag { display:inline-block; padding:1px 6px; border-radius:3px; font-weight:700; font-size:11px; background:#555; color:#fff; }
+  .tag.after { background:#2f7d43; } .tag.before { background:#8a5a2a; }
+  #summary { font-size:14px; margin:6px 0 0; }
+  pre#md { white-space:pre; font:11px/1.35 monospace; color:#ddd; background:#1d1f24; padding:10px; }
+
+  .w { box-sizing:border-box; background:#0B0B0D; display:flex; flex-direction:column; color:#fff; overflow:hidden;
+       font-family: Roboto, "Noto Sans CJK SC", "Microsoft YaHei", sans-serif; position:relative; }
+  .w.split { flex-direction:row; }
+  .cal { display:flex; flex-direction:column; flex:none; min-height:0; }
+  .hd { display:flex; align-items:center; flex:none; box-sizing:border-box; }
+  .mo { font-weight:700; line-height:1.17; white-space:nowrap; flex:1; min-width:0; overflow:hidden; }
+  .sun { display:flex; flex:none; }
+  .sun .t { font-weight:500; line-height:1.17; white-space:nowrap; }
+  .sun svg { flex:none; display:block; }
+  .wd { display:flex; flex:none; }
+  .wd span { flex:1 1 0; min-width:0; text-align:center; font-weight:500; display:flex; align-items:center; justify-content:center;
+             white-space:nowrap; overflow:hidden; line-height:1.17; }
+  .gr { flex:1; display:flex; flex-direction:column; min-height:0; }
+  .gr .r { flex:1 1 0; display:flex; min-height:0; }
+  .c { flex:1 1 0; min-width:0; display:flex; }
+  .cb { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; overflow:hidden; min-width:0; min-height:0; }
+  .pill { display:flex; flex-direction:column; align-items:center; box-sizing:border-box; }
+  .n { font-weight:700; line-height:1.17; white-space:nowrap; }
+  .l { font-weight:400; line-height:1.17; white-space:nowrap; }
+  .ag { flex:1; min-width:0; display:flex; flex-direction:column; overflow:hidden; }
+  .ag .ev { display:flex; align-items:center; white-space:nowrap; overflow:hidden; }
+  .ag .tm { color:#A8A8AD; flex:none; font-weight:500; }
+  .ag .ti { overflow:hidden; text-overflow:ellipsis; }
+  .ag .chip { background:#2C2C2E; color:#fff; flex:none; display:flex; align-items:center; }
+  .div { flex:none; background:#2C2C2E; }
+  .fail { outline:1px solid #ff2d55 !important; }
+</style>
+</head>
+<body>
+<h1>Calendar widget v8 (R5): bigger text, tighter grid, same-color lunar</h1>
+<div>Before = current main (9157d94) values. After = DESIGN_TIGHT.md. Dates: Dec 2026, Sunday first, today Sat Dec 5 unless noted.
+Roboto Regular/Medium are real; bold is synthesized; Microsoft YaHei stands in for Noto Sans CJK.</div>
+<div id="summary"></div>
+<div id="out"></div>
+<pre id="md"></pre>
+
+<script>
+// ============================== ENGINE ==============================
+const R = 1.17;        // Roboto line box, includeFontPadding=false (ascent .927 + descent .244)
+const SLACK = 0.25;    // dp kept free in every cell for px rounding of the two line boxes
+
+// Chrome per class. pad = [L, T, R, B]. Sizes in dp. "std"/"tight" = SunGaps(iconToTime, betweenPairs).
+const BEFORE = {
+  micro:  { pad:[4,4,4,3],    hdr:13, inset:1, en:10, zh:9,    mMin:7,   gap:2, sun:6.5, sunMax:8,   stackIcon:7,  stackRow:6.5, stackGap:0,
+            wdRow:7,  wd:6,    wdGap:0, wdLs:-0.025, wdK:2.201, mH:.5,  mV:0,  nCap:11, lCap:6.5, a:.52, b:.36, hideCap:13,
+            compact:true, radius:13, pillR:4,  std:[1,3],   tight:[.5,2] },
+  tiny:   { pad:[5,5,5,4],    hdr:16, inset:2, en:12, zh:11,   mMin:7.5, gap:3, sun:7,   sunMax:9.5, stackIcon:8,  stackRow:8,   stackGap:0,
+            wdRow:8,  wd:6.5,  wdGap:1, wdLs:-0.025, wdK:2.201, mH:.5,  mV:0,  nCap:11, lCap:6.5, a:.52, b:.36, hideCap:13,
+            compact:true, radius:13, pillR:4,  std:[1.5,4], tight:[1,2.5] },
+  small:  { pad:[8,8,8,6],    hdr:22, inset:3, en:16, zh:14.5, mMin:10,  gap:4, sun:9,   sunMax:12,  stackIcon:10, stackRow:11,  stackGap:0,
+            wdRow:11, wd:8.5,  wdGap:1, wdLs:0,      wdK:2.276, mH:1.5, mV:.5, nCap:15, lCap:9,   a:.48, b:.30, hideCap:18,
+            compact:false, radius:16, pillR:7,  std:[2,6],   tight:[1.5,4] },
+  medium: { pad:[12,14,12,10],hdr:44, inset:4, en:30, zh:27,   mMin:16,  gap:8, sun:13,  sunMax:17,  stackIcon:16, stackRow:0,   stackGap:2,
+            wdRow:22, wd:13,   wdGap:2, wdLs:0,      wdK:2.276, mH:2,   mV:1,  nCap:20, lCap:10,  a:.48, b:.30, hideCap:24,
+            compact:false, radius:16, pillR:10, std:[4,12],  tight:[2.5,8] },
+  large:  { pad:[16,18,16,14],hdr:56, inset:4, en:38, zh:34,   mMin:20,  gap:8, sun:15,  sunMax:20,  stackIcon:19, stackRow:0,   stackGap:3,
+            wdRow:26, wd:15,   wdGap:4, wdLs:0,      wdK:2.276, mH:2,   mV:1,  nCap:25, lCap:12,  a:.48, b:.30, hideCap:30,
+            compact:false, radius:16, pillR:12, std:[5,14],  tight:[3,10] },
+};
+// r = lunar / number; o = number→lunar overlap as a fraction of the number (lunar marginTop = −o·N).
+const AFTER = {
+  micro:  { pad:[4,4,4,3],    hdr:13, inset:1, en:11,   zh:10.5, mMin:7,   gap:2, sun:6.5, sunMax:9,  stackIcon:6.5,  stackRow:6.5, stackGap:0,
+            wdRow:7,  wd:6,    wdGap:0, wdLs:-0.03, wdK:2.186, mH:.5,  mV:0,  nCap:12, r:.70, o:.18, hideCap:15,
+            compact:true, radius:13, pillR:4,  std:[1,3],   tight:[.5,2] },
+  tiny:   { pad:[4,4,4,3],    hdr:17, inset:2, en:14,   zh:13.5, mMin:7.5, gap:3, sun:7.5, sunMax:11, stackIcon:8,  stackRow:8.5,   stackGap:0,
+            wdRow:8,  wd:6.8,  wdGap:0, wdLs:-0.03, wdK:2.186, mH:.25, mV:0,  nCap:14, r:.70, o:.18, hideCap:15,
+            compact:true, radius:13, pillR:4,  std:[1.5,4], tight:[1,2.5] },
+  small:  { pad:[7,7,7,5],    hdr:22, inset:3, en:18,   zh:17,   mMin:10,  gap:4, sun:9.4, sunMax:14, stackIcon:11, stackRow:11,  stackGap:0,
+            wdRow:13, wd:10.5, wdGap:0, wdLs:-0.03, wdK:2.186, mH:1,   mV:0,  nCap:24, r:.60, o:.12, hideCap:28,
+            compact:false, radius:16, pillR:7,  std:[2,6],   tight:[1.5,4] },
+  medium: { pad:[10,10,10,8], hdr:38, inset:4, en:32,   zh:29,   mMin:16,  gap:8, sun:14,  sunMax:19, stackIcon:17, stackRow:0,   stackGap:2,
+            wdRow:18, wd:14.5, wdGap:0, wdLs:-0.03, wdK:2.186, mH:1.5, mV:.5, nCap:28, r:.60, o:.12, hideCap:34,
+            compact:false, radius:16, pillR:10, std:[4,12],  tight:[2.5,8] },
+  large:  { pad:[14,14,14,12],hdr:48, inset:4, en:40,   zh:36,   mMin:20,  gap:8, sun:16,  sunMax:22, stackIcon:19, stackRow:0,   stackGap:3,
+            wdRow:22, wd:17,   wdGap:2, wdLs:-0.03, wdK:2.186, mH:2,   mV:.5, nCap:34, r:.60, o:.12, hideCap:40,
+            compact:false, radius:16, pillR:12, std:[5,14],  tight:[3,10] },
+};
+const V = { before: BEFORE, after: AFTER };
+const reserved = c => c.pad[1] + c.hdr + c.wdRow + c.wdGap + c.pad[3];
+
+function forBounds(v, w, h, rows) {
+  const C = V[v];
+  if (w < 170 || h < 170) return (h - reserved(C.tiny)) / rows < (v === 'after' ? 12.5 : 11.54) ? 'micro' : 'tiny';
+  if (w < 240 || h < 250) return 'small';
+  if (w < 310 || h < 320) return 'medium';
+  return 'large';
+}
+
+function cellMetrics(v, cls, w, h, rows, hide) {
+  const c = V[v][cls];
+  const side = c.pad[0];
+  const innerH = (h - reserved(c)) / rows - 2 * c.mV;
+  const colW = (w - 2 * side) / 7 - 2 * c.mH;
+  let N, L, overlap, stack;
+  if (v === 'before') {
+    if (!hide) N = Math.min(Math.max(Math.min(innerH * c.a, colW / 1.2), 6), c.nCap);
+    else if (c.compact) N = Math.max(Math.min(.75 * innerH, (colW - 2) / 1.18, 13), 6);
+    else N = Math.max(Math.min(.60 * innerH, colW / 1.2, c.hideCap), 6);
+    L = Math.min(Math.max(Math.min(innerH * c.b, colW / 2.1), 4.5), c.lCap);
+    overlap = c.compact ? .75 : (cls === 'large' ? -1 : 0);   // Large adds 1 dp top padding on the lunar line
+    stack = hide ? R * N : R * N + R * L - overlap;
+    return { c, innerH, colW, N, L, L3: Math.min(L, colW / 3.1), overlap, stack, hide };
+  }
+  const inner = innerH - SLACK;
+  const pp = c.compact ? 1 : 0;                // hug pill keeps >= 0.5 dp each side
+  if (!hide) {
+    N = Math.min(inner / (R - c.o + R * c.r), (colW - pp) / 1.10, c.nCap);
+    L = Math.min(c.r * N, (colW - pp) / 1.96);
+    if (L < 4.5) { L = 4.5; N = Math.min(N, (inner - R * 4.5) / (R - c.o)); }
+    N = Math.max(N, 6);
+  } else {
+    N = Math.max(Math.min((c.compact ? .80 : .68) * inner, (colW - pp) / 1.10, c.hideCap), 6);
+    L = 0;
+  }
+  overlap = hide ? 0 : c.o * N;
+  stack = hide ? R * N : (R - c.o) * N + R * L;
+  return { c, innerH, colW, N, L, L3: Math.min(L, (colW - pp) / 2.94), overlap, stack, hide };
+}
+
+// ---- text measurement (dp) ----
+const cv = document.createElement('canvas').getContext('2d');
+const FAM = 'Roboto, "Noto Sans CJK SC", "Microsoft YaHei", sans-serif';
+function tw(text, dp, weight, ls = 0) {
+  cv.font = `${weight} 100px ${FAM}`;
+  return cv.measureText(text).width * dp / 100 + ls * dp * [...text].length;
+}
+const bold = (t, s) => tw(t, s, 700), med = (t, s) => tw(t, s, 500);
+
+// ---- header (port of MonthHeader.kt HeaderFit) ----
+function monthSize(text, budget, cap, minimum) {
+  let s = cap; while (s > minimum && bold(text, s) > budget) s -= .5; return s;
+}
+const iconOf = t => Math.floor(1.3 * t * 2) / 2;
+const rowWidth = (row, rise, set) => 2 * iconOf(row.time) + 2 * row.g[0] + row.g[1] + med(rise, row.time) + med(set, row.time);
+function headerLayout(v, cls, width, lang, title, rise, set, hideSun) {
+  const c = V[v][cls];
+  const gridWidth = width - 2 * c.pad[0];
+  const cap = lang === 'en' ? c.en : c.zh;
+  const budget = gridWidth - 2 * c.inset - (hideSun ? 0 : c.gap);
+  const longest = lang === 'en' ? 'SEPTEMBER' : '十二月';
+  let row = null;
+  if (!hideSun) {
+    const minimum = Math.max(c.mMin, Math.ceil(1.3 * c.sun * 2) / 2, v === 'after' ? Math.floor(.8 * cap * 2) / 2 : 0);
+    const fit = g => {
+      let r = { time: c.sun, g };
+      const avail = budget - rowWidth(r, rise, set);
+      if (bold(longest, minimum) > avail) return null;
+      const m = monthSize(longest, avail, cap, minimum);
+      const sunBudget = budget - bold(longest, m);
+      while (r.time < c.sunMax) { const lg = { ...r, time: r.time + .5 }; if (rowWidth(lg, rise, set) > sunBudget) break; r = lg; }
+      return r;
+    };
+    row = fit(c.std) || fit(c.tight);
+  }
+  const sunWidth = hideSun ? 0 : row ? rowWidth(row, rise, set)
+    : c.stackIcon + c.std[0] + Math.max(med(rise, c.sun), med(set, c.sun));
+  const titleSize = monthSize(title, budget - sunWidth, cap, c.mMin);
+  const column = gridWidth / 7;
+  let wd = lang === 'zh' ? column - 1
+    : c.compact ? Math.floor((column - 1) / c.wdK * 10) / 10 : Math.floor((column - 2) / c.wdK * 10) / 10;
+  wd = Math.min(Math.max(wd, 1), c.wd);
+  return { row, sunWidth, titleSize, wd, budget, monthW: bold(title, titleSize) };
+}
+
+// ---- calendar data ----
+const LDAY = ['', '初一','初二','初三','初四','初五','初六','初七','初八','初九','初十','十一','十二','十三','十四','十五','十六','十七','十八','十九','二十',
+  '廿一','廿二','廿三','廿四','廿五','廿六','廿七','廿八','廿九','三十'];
+const LMON = ['', '正月','二月','三月','四月','五月','六月','七月','八月','九月','十月','冬月','腊月'];
+const lfmt = new Intl.DateTimeFormat('zh-u-ca-chinese', { month:'numeric', day:'numeric', timeZone:'Asia/Shanghai' });
+function lunarLabel(d) {
+  const p = lfmt.formatToParts(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 4)));
+  const m = p.find(x => x.type === 'month').value, day = +p.find(x => x.type === 'day').value;
+  if (day !== 1) return LDAY[day];
+  const leap = m.includes('闰');
+  return (leap ? '闰' : '') + LMON[parseInt(m.replace('闰', ''), 10)];
+}
+const MON_EN = ['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'];
+const MON_ZH = ['一月','二月','三月','四月','五月','六月','七月','八月','九月','十月','十一月','十二月'];
+const WD = { en: ['SUN','MON','TUE','WED','THU','FRI','SAT'], zh: ['日','一','二','三','四','五','六'] };
+function monthGrid(y, m, todayDay) {
+  const first = new Date(Date.UTC(y, m - 1, 1));
+  const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const rows = Math.ceil((first.getUTCDay() + days) / 7);
+  const cells = [];
+  for (let i = 0; i < rows * 7; i++) {
+    const d = new Date(Date.UTC(y, m - 1, 1 - first.getUTCDay() + i));
+    const inMonth = d.getUTCMonth() === m - 1, dow = d.getUTCDay();
+    const role = !inMonth ? 'adj' : d.getUTCDate() === todayDay ? 'today' : (dow === 0 || dow === 6) ? 'wkend' : 'wkday';
+    cells.push({ day: d.getUTCDate(), lunar: lunarLabel(d), role });
+  }
+  return { rows, cells, m };
+}
+
+// ---- colors ----
+const COL = { text:'#FFFFFF', weekend:'#FF453A', dim:'#4A4A4E', pill:'#F2455C', lunar:'#A8A8AD', lunarWk:'#D2675F', dimLunar:'#46464A', todayLunar:'rgba(255,255,255,.95)' };
+function colors(v, role) {
+  const num = { today: COL.text, adj: COL.dim, wkend: COL.weekend, wkday: COL.text }[role];
+  if (v === 'after') return [num, num];   // R5: lunar = Gregorian color
+  return [num, { today: COL.todayLunar, adj: COL.dimLunar, wkend: COL.lunarWk, wkday: COL.lunar }[role]];
+}
+
+// ---- split (SplitLayout, unchanged except the month pane follows the class padding) ----
+const SPLIT = {
+  micro: { gutter:9,  dm:[4,4.5], min:100, rowH:12, prim:8.5,  sec:6.5, chipH:12, chipT:7 },
+  tiny:  { gutter:9,  dm:[4,4.5], min:100, rowH:13, prim:9,    sec:7,   chipH:14, chipT:8 },
+  small: { gutter:14, dm:[6,7.5], min:140, rowH:20, prim:11.5, sec:9,   chipH:20, chipT:10 },
+};
+function splitFor(v, w, h, rows) {
+  const cls = forBounds(v, h, h, rows);
+  const key = cls === 'micro' ? 'micro' : cls === 'tiny' ? 'tiny' : 'small';
+  const s = SPLIT[key];
+  return (w - h - s.gutter >= s.min) ? { key, s, cls: key } : null;
+}
+
+// ============================== RENDER ==============================
+const SUNPATH = up => `<path fill="#FFB020" d="M6.5,19 A5.5,5.5 0 0,1 17.5,19 Z"/><path stroke="#FFB020" stroke-width="2" stroke-linecap="round" d="M2,20 H22"/>
+ <path stroke="#FFB020" stroke-width="1.6" stroke-linecap="round" d="M3,15 L4.8,16 M21,15 L19.2,16"/>
+ <path stroke="#FFB020" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" d="${up ? 'M12,11 V2.5 M8.5,6 L12,2.5 L15.5,6' : 'M12,2.5 V11 M8.5,7.5 L12,11 L15.5,7.5'}"/>`;
+const icon = (up, px) => `<svg width="${px}" height="${px}" viewBox="0 0 24 24">${SUNPATH(up)}</svg>`;
+
+const TIMES = { en12: ['7:05 AM', '5:32 PM'], zh12: ['上午7:05', '下午5:32'], h24: ['07:05', '17:32'] };
+const AGENDA = {
+  en: [['All day', 'Weekend market', 1], ['10:00', 'Dentist'], ['14:30', 'Team sync'], ['19:00', 'Dinner with Ana'], ['21:00', 'Call home']],
+  zh: [['全天', '周末市集', 1], ['10:00', '看牙医'], ['14:30', '项目同步'], ['19:00', '和朋友吃饭'], ['21:00', '给家里打电话']],
+};
+
+function renderCard(o) {
+  const { v, w, h, k, lang = 'zh', y = 2026, m = 12, today = 5, hideLunar = false, hideSun = false, clock } = o;
+  const g = monthGrid(y, m, today);
+  const split = o.split ? splitFor(v, w, h, g.rows) : null;
+  const cls = split ? split.cls : forBounds(v, w, h, g.rows);
+  const c = V[v][cls];
+  const monthWidth = split ? h : w;          // pane = h − 2·side, monthWidth = pane + 2·side
+  const met = cellMetrics(v, cls, monthWidth, h, g.rows, hideLunar);
+  const [rise, set] = TIMES[clock || (lang === 'en' ? 'en12' : 'zh12')];
+  const title = lang === 'en' ? MON_EN[m - 1] : MON_ZH[m - 1];
+  const hl = headerLayout(v, cls, monthWidth, lang, title, rise, set, hideSun);
+  const px = d => (d * k).toFixed(3) + 'px';
+
+  const card = document.createElement('div');
+  card.className = 'w' + (split ? ' split' : '');
+  card.dataset.radius = c.radius * k;
+  Object.assign(card.style, { width: px(w), height: px(h), borderRadius: px(c.radius),
+    padding: `${px(c.pad[1])} ${px(c.pad[2])} ${px(c.pad[3])} ${px(c.pad[0])}` });
+
+  const cal = document.createElement('div'); cal.className = 'cal';
+  cal.style.width = px(monthWidth - 2 * c.pad[0]); cal.style.height = '100%';
+  // header
+  let sunHtml = '';
+  if (!hideSun) {
+    if (hl.row) {
+      const t = hl.row.time, ic = iconOf(t);
+      sunHtml = `<div class="sun" style="margin-left:${px(c.gap)};height:${px(c.hdr)};align-items:center">
+        ${icon(true, ic * k)}<span class="t" style="font-size:${px(t)};margin-left:${px(hl.row.g[0])}">${rise}</span>
+        <span style="width:${px(hl.row.g[1])};flex:none"></span>
+        ${icon(false, ic * k)}<span class="t" style="font-size:${px(t)};margin-left:${px(hl.row.g[0])}">${set}</span></div>`;
+    } else {
+      const rowStyle = (i) => c.stackRow ? `height:${px(c.stackRow)}` : (i ? `margin-top:${px(c.stackGap)}` : '');
+      const one = (up, t, i) => `<div style="display:flex;align-items:center;justify-content:flex-end;${rowStyle(i)}">${icon(up, c.stackIcon * k)}
+        <span class="t" style="font-size:${px(c.sun)};margin-left:${px(c.std[0])}">${t}</span></div>`;
+      sunHtml = `<div class="sun" style="margin-left:${px(c.gap)};flex-direction:column;align-items:flex-end;justify-content:center;align-self:center">
+        ${one(true, rise, 0)}${one(false, set, 1)}</div>`;
+    }
+  }
+  cal.innerHTML = `<div class="hd" style="height:${px(c.hdr)};padding:0 ${px(c.inset)}">
+      <div class="mo" style="font-size:${px(hl.titleSize)}">${title}</div>${sunHtml}</div>
+    <div class="wd" style="height:${px(c.wdRow)};margin-bottom:${px(c.wdGap)}">${WD[lang].map(d =>
+      `<span style="font-size:${px(hl.wd)};letter-spacing:${lang === 'en' ? c.wdLs : 0}em">${d}</span>`).join('')}</div>`;
+  const gr = document.createElement('div'); gr.className = 'gr';
+  for (let r = 0; r < g.rows; r++) {
+    const row = document.createElement('div'); row.className = 'r';
+    for (let i = 0; i < 7; i++) {
+      const cell = g.cells[r * 7 + i];
+      const [nc, lc] = colors(v, cell.role);
+      const L = cell.lunar.length > 2 ? met.L3 : met.L;
+      const isToday = cell.role === 'today';
+      const lunarStyle = v === 'before'
+        ? (c.compact ? `margin-top:${px(-.75)}` : cls === 'large' ? `padding-top:${px(1)}` : '')
+        : `margin-top:${px(-met.overlap)};letter-spacing:-0.02em`;
+      const numLs = v === 'after' ? 'letter-spacing:-0.03em;' : '';
+      const inner = `<div class="n" style="font-size:${px(met.N)};color:${nc};${numLs}">${cell.day}</div>` +
+        (hideLunar ? '' : `<div class="l" style="font-size:${px(L)};color:${lc};${lunarStyle}">${cell.lunar}</div>`);
+      let cb;
+      if (c.compact) {
+        let pill = '';
+        if (isToday) {
+          const textW = hideLunar ? met.N * (v === 'after' ? 1.10 : 1.18)
+            : Math.max(met.N * (v === 'after' ? 1.10 : 1.2), L * cell.lunar.length * (v === 'after' ? .98 : 1));
+          const sideP = Math.min(Math.max((met.colW - textW) / 2, 0), 1);
+          const vertP = Math.min(Math.max((met.innerH - met.stack) / 2, 0), .5);
+          pill = `background:${COL.pill};border-radius:${px(c.pillR)};padding:${px(vertP)} ${px(sideP)};`;
+        }
+        cb = `<div class="cb" style="margin:${px(c.mV)} ${px(c.mH)}"><div class="pill" style="${pill}">${inner}</div></div>`;
+      } else {
+        const pill = isToday ? `background:${COL.pill};border-radius:${px(c.pillR)};` : '';
+        cb = `<div class="cb" style="margin:${px(c.mV)} ${px(c.mH)};${pill}">${inner}</div>`;
+      }
+      row.insertAdjacentHTML('beforeend', `<div class="c">${cb}</div>`);
+    }
+    gr.appendChild(row);
+  }
+  cal.appendChild(gr);
+  card.appendChild(cal);
+
+  if (split) {
+    const s = split.s;
+    card.insertAdjacentHTML('beforeend', `<div class="div" style="width:${Math.max(1, Math.round(.5 * k))}px;margin:${px(2)} ${px(s.dm[1])} ${px(2)} ${px(s.dm[0])}"></div>`);
+    const ag = document.createElement('div'); ag.className = 'ag';
+    const avail = h - c.pad[1] - c.pad[3];
+    const n = Math.max(1, Math.floor(avail / s.rowH));
+    AGENDA[lang].slice(0, n).forEach(([t, title, chip]) => {
+      ag.insertAdjacentHTML('beforeend', `<div class="ev" style="height:${px(s.rowH)}">` +
+        (chip ? `<span class="chip" style="height:${px(s.chipH * .8)};font-size:${px(s.chipT)};padding:0 ${px(4)};border-radius:${px(4)};margin-right:${px(4)}">${t}</span>`
+              : `<span class="tm" style="font-size:${px(s.sec)};width:${px(s.sec * 2.6)}">${t}</span>`) +
+        `<span class="ti" style="font-size:${px(s.prim)}">${title}</span></div>`);
+    });
+    card.appendChild(ag);
+  }
+  return { card, cls, met, hl, rows: g.rows, split };
+}
+
+// ---- checks: nothing clipped by its cell, header or the rounded card ----
+function inside(card, x, y) {
+  const b = card.getBoundingClientRect(), r = +card.dataset.radius;
+  const lx = x - b.left, ly = y - b.top, W = b.width, H = b.height;
+  if (lx < -0.5 || ly < -0.5 || lx > W + .5 || ly > H + .5) return false;
+  const cx = lx < r ? r : lx > W - r ? W - r : lx, cy = ly < r ? r : ly > H - r ? H - r : ly;
+  return Math.hypot(lx - cx, ly - cy) <= r + .5;
+}
+function check(card) {
+  const fails = [];
+  const flag = (el, why) => { el.classList.add('fail'); fails.push(why); };
+  const contain = (el, box, why) => {
+    const a = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+    if (a.left < b.left - .6 || a.right > b.right + .6 || a.top < b.top - .6 || a.bottom > b.bottom + .6) flag(el, why);
+  };
+  card.querySelectorAll('.cb').forEach(cb => cb.querySelectorAll('.n,.l').forEach(t => contain(t, cb, 'cell ' + t.textContent)));
+  card.querySelectorAll('.mo').forEach(mo => { if (mo.scrollWidth > mo.clientWidth + 1) flag(mo, 'month clipped'); });
+  card.querySelectorAll('.wd span').forEach(s => { if (s.scrollWidth > s.clientWidth + 1) flag(s, 'weekday ' + s.textContent); });
+  const hd = card.querySelector('.hd');
+  card.querySelectorAll('.sun svg').forEach(t => contain(t, hd, 'sun icon outside header'));
+  card.querySelectorAll('.sun .t').forEach(t => {        // text: ink (box inset .18 em top/bottom) must stay in the header
+    const a = t.getBoundingClientRect(), b = hd.getBoundingClientRect(), e = parseFloat(getComputedStyle(t).fontSize) * .18;
+    if (a.top + e < b.top - .6 || a.bottom - e > b.bottom + .6 || a.right > b.right + .6) flag(t, 'sun text outside header');
+  });
+  const mo = card.querySelector('.mo'), sun = card.querySelector('.sun');
+  if (sun) {
+    const range = document.createRange(); range.selectNodeContents(mo);
+    if (range.getBoundingClientRect().right > sun.getBoundingClientRect().left + .5) flag(mo, 'month touches sun');
+  }
+  // ink-approximate corners (box inset by 0.18 em vertically) must sit inside the rounded outline
+  card.querySelectorAll('.n,.l,.mo,.sun .t,.wd span').forEach(t => {
+    const range = document.createRange(); range.selectNodeContents(t);
+    const a = range.getBoundingClientRect(); const fs = parseFloat(getComputedStyle(t).fontSize) * .18;
+    for (const [x, y] of [[a.left, a.top + fs], [a.right, a.top + fs], [a.left, a.bottom - fs], [a.right, a.bottom - fs]])
+      if (!inside(card, x, y)) { flag(t, 'outside card: ' + t.textContent); break; }
+  });
+  return fails;
+}
+
+// ============================== GROUPS ==============================
+const K = 2.625, KI = 2.25;
+const OUT = { w: 272, h: 234 };              // measured Fold 8 outer 2x2 (see DESIGN_TIGHT.md §1)
+const GROUPS = [
+  { id: 'outer', title: '2x2 zh – Fold 8 outer (measured 272×234) and nominal 110×110: before vs after', items: [
+    { v:'before', ...OUT, k:K, lang:'zh', cap:'outer 2x2 · current' },
+    { v:'after',  ...OUT, k:K, lang:'zh', cap:'outer 2x2 · after' },
+    { v:'before', w:110, h:110, k:K, lang:'zh', cap:'110×110 · current' },
+    { v:'after',  w:110, h:110, k:K, lang:'zh', cap:'110×110 · after' },
+    { v:'after',  w:104, h:112, k:K, lang:'zh', cap:'emulator cover 104×112 · after' },
+    { v:'after',  w:150, h:140, k:KI, lang:'zh', cap:'inner 2x2 150×140 @2.25 · after' },
+  ]},
+  { id: 'en', title: '2x2 en (DECEMBER, 12 h)', items: [
+    { v:'before', ...OUT, k:K, lang:'en', cap:'outer 2x2 · current' },
+    { v:'after',  ...OUT, k:K, lang:'en', cap:'outer 2x2 · after' },
+    { v:'after',  w:110, h:110, k:K, lang:'en', cap:'110×110 · after' },
+    { v:'after',  w:104, h:112, k:K, lang:'en', cap:'cover 104×112 · after' },
+    { v:'after',  w:150, h:140, k:KI, lang:'en', cap:'inner 2x2 150×140 @2.25 · after' },
+  ]},
+  { id: 'split', title: '4x2 split (left pane = compact month; agenda pane unchanged, no date header)', items: [
+    { v:'before', w:560, h:234, k:K, lang:'zh', split:true, cap:'outer 4x2 560×234 · current' },
+    { v:'after',  w:560, h:234, k:K, lang:'zh', split:true, cap:'outer 4x2 560×234 · after' },
+    { v:'after',  w:560, h:234, k:K, lang:'en', split:true, cap:'outer 4x2 560×234 en · after' },
+    { v:'before', w:250, h:110, k:K, lang:'zh', split:true, cap:'250×110 · current' },
+    { v:'after',  w:250, h:110, k:K, lang:'zh', split:true, cap:'250×110 · after' },
+    { v:'after',  w:236, h:112, k:K, lang:'en', split:true, cap:'cover 236×112 en · after' },
+  ]},
+  { id: '4x4', title: '4x4', items: [
+    { v:'before', w:250, h:250, k:K, lang:'zh', cap:'250×250 · current' },
+    { v:'after',  w:250, h:250, k:K, lang:'zh', cap:'250×250 · after' },
+    { v:'after',  w:250, h:250, k:K, lang:'en', cap:'250×250 en · after' },
+    { v:'after',  w:303, h:292, k:K, lang:'zh', cap:'emulator cover 4x4 303×292 · after' },
+    { v:'before', w:560, h:490, k:K, lang:'en', cap:'outer 4x4 ≈560×490 en · current' },
+    { v:'after',  w:560, h:490, k:K, lang:'en', cap:'outer 4x4 ≈560×490 en · after' },
+    { v:'after',  w:560, h:490, k:K, lang:'zh', cap:'outer 4x4 ≈560×490 zh · after' },
+  ]},
+  { id: 'hidden', title: 'Lunar hidden: numbers grow', items: [
+    { v:'before', ...OUT, k:K, lang:'zh', hideLunar:true, cap:'outer 2x2 · current' },
+    { v:'after',  ...OUT, k:K, lang:'zh', hideLunar:true, cap:'outer 2x2 · after' },
+    { v:'before', w:110, h:110, k:K, lang:'zh', hideLunar:true, cap:'110 · current' },
+    { v:'after',  w:110, h:110, k:K, lang:'zh', hideLunar:true, cap:'110 · after' },
+    { v:'after',  w:96,  h:96,  k:K, lang:'en', y:2027, m:1, today:16, hideLunar:true, cap:'96 Jan 2027 6 rows · after' },
+    { v:'after',  w:250, h:250, k:K, lang:'en', hideLunar:true, cap:'250 · after' },
+  ]},
+  { id: 'stress', title: '6-row stress (Jan 2027, today Sat Jan 16) and 3-character lunar label', items: [
+    { v:'before', w:110, h:110, k:K, lang:'zh', y:2027, m:1, today:16, cap:'110 6 rows · current' },
+    { v:'after',  w:110, h:110, k:K, lang:'zh', y:2027, m:1, today:16, cap:'110 6 rows · after' },
+    { v:'after',  w:104, h:112, k:K, lang:'en', y:2027, m:1, today:16, cap:'cover 104×112 6 rows en · after' },
+    { v:'after',  w:100, h:98,  k:K, lang:'zh', y:2027, m:1, today:16, cap:'100×98 6 rows · after (Micro)' },
+    { v:'before', w:96,  h:96,  k:K, lang:'zh', y:2027, m:1, today:16, cap:'96 6 rows · current' },
+    { v:'after',  w:96,  h:96,  k:K, lang:'zh', y:2027, m:1, today:16, cap:'96 6 rows · after (Micro)' },
+    { v:'after',  ...OUT, k:K, lang:'zh', y:2027, m:1, today:16, cap:'outer 2x2 6 rows · after' },
+    { v:'after',  w:110, h:110, k:K, lang:'zh', y:2028, m:6, today:23, cap:'110 Jun 2028 (闰五月, 3 chars) · after' },
+  ]},
+  { id: 'header', title: 'Header: DECEMBER / SEPTEMBER, 12 h row vs stack, 24 h, sun hidden', items: [
+    { v:'after', w:110, h:110, k:K, lang:'en', clock:'en12', cap:'110 DECEMBER 12 h' },
+    { v:'after', w:110, h:110, k:K, lang:'en', y:2026, m:9, today:15, clock:'en12', cap:'110 SEPTEMBER 12 h' },
+    { v:'after', w:104, h:112, k:K, lang:'en', y:2026, m:9, today:15, clock:'en12', cap:'cover 104×112 SEPTEMBER 12 h' },
+    { v:'after', w:110, h:110, k:K, lang:'zh', clock:'h24', cap:'110 十二月 24 h' },
+    { v:'after', ...OUT, k:K, lang:'en', y:2026, m:9, today:15, clock:'en12', cap:'outer SEPTEMBER 12 h' },
+    { v:'after', w:250, h:250, k:K, lang:'en', y:2026, m:9, today:15, clock:'en12', cap:'250 SEPTEMBER 12 h' },
+    { v:'after', w:110, h:110, k:K, lang:'en', hideSun:true, cap:'110 DECEMBER, sun hidden' },
+    { v:'after', ...OUT, k:K, lang:'zh', hideSun:true, cap:'outer 十二月, sun hidden' },
+  ]},
+];
+
+const f2 = x => (Math.round(x * 100) / 100).toFixed(2);
+function caption(o, r, fails) {
+  const m = r.met, hl = r.hl;
+  const sun = o.hideSun ? 'sun hidden' : hl.row ? `sun ROW ${hl.row.time}` : `sun STACK ${V[o.v][r.cls].sun}`;
+  return `<span class="tag ${o.v}">${o.v}</span> <b>${o.cap}</b>
+${o.w}×${o.h} dp · ${r.rows} rows · ${r.cls}${r.split ? ' split' : ''} · k ${o.k}
+number <b>${f2(m.N)}</b> · lunar <b>${o.hideLunar ? '–' : f2(m.L)}</b> · stack ${f2(m.stack)} ≤ ${f2(m.innerH)}
+month ${hl.titleSize} · ${sun} · weekday ${hl.wd}
+${fails.length ? `<span class="bad">FAIL ${fails.length}: ${[...new Set(fails)].slice(0, 4).join(', ')}</span>` : '<span class="ok">no clipping</span>'}`;
+}
+
+// ============================== TABLES (for DESIGN_TIGHT.md) ==============================
+function tables() {
+  const L = [];
+  const cases = [
+    ['110×110', 110, 110], ['96×96', 96, 96], ['100×98', 100, 98], ['cover 104×112', 104, 112], ['inner 2x2 150×140', 150, 140],
+    ['outer 2x2 272×234', 272, 234], ['tall 2x2 180×215', 180, 215], ['4x2 pane 250×110', 110, 110, 'split'], ['4x2 pane cover 236×112', 112, 112, 'split'],
+    ['4x2 pane outer 560×234', 234, 234, 'split'], ['4x4 250×250', 250, 250], ['4x4 cover 303×292', 303, 292], ['4x4 outer 560×490', 560, 490], ['4x4 344×352', 344, 352],
+  ];
+  L.push('| case | rows | class b→a | rowH b→a | colW b→a | number b→a | lunar b→a | stack ≤ inner (after) | slack | hide-lunar number b→a |');
+  L.push('|---|---|---|---|---|---|---|---|---|---|');
+  for (const [name, w, h] of cases) for (const rows of [5, 6]) {
+    const cb = forBounds('before', w, h, rows), ca = forBounds('after', w, h, rows);
+    const b = cellMetrics('before', cb, w, h, rows, false), a = cellMetrics('after', ca, w, h, rows, false);
+    const bh = cellMetrics('before', cb, w, h, rows, true), ah = cellMetrics('after', ca, w, h, rows, true);
+    const rb = (h - reserved(V.before[cb])) / rows, ra = (h - reserved(V.after[ca])) / rows;
+    const pct = (x, y) => `${y >= x ? '+' : ''}${Math.round((y / x - 1) * 100)}%`;
+    L.push(`| ${name} | ${rows} | ${cb}→${ca} | ${f2(rb)}→${f2(ra)} | ${f2(b.colW)}→${f2(a.colW)} | ${f2(b.N)}→**${f2(a.N)}** (${pct(b.N, a.N)}) | ${f2(b.L)}→**${f2(a.L)}** (${pct(b.L, a.L)}) | ${f2(a.stack)} ≤ ${f2(a.innerH)} | ${f2(a.innerH - a.stack)} | ${f2(bh.N)}→**${f2(ah.N)}** |`);
+  }
+  L.push('');
+  L.push('| case | lang/clock | class | month b→a | sun b→a | weekday b→a |');
+  L.push('|---|---|---|---|---|---|');
+  const hcases = [['110', 110, 110], ['cover 104×112', 104, 112], ['96', 96, 96], ['inner 150×140', 150, 140], ['outer 272×234', 272, 234], ['4x4 250', 250, 250], ['4x4 303×292', 303, 292], ['4x4 outer 560×490', 560, 490]];
+  for (const [name, w, h] of hcases) for (const [lang, clock, title] of [['zh', 'zh12', '十二月'], ['zh', 'h24', '十二月'], ['en', 'en12', 'DECEMBER'], ['en', 'en12', 'SEPTEMBER']]) {
+    const rows = 5;
+    const cb = forBounds('before', w, h, rows), ca = forBounds('after', w, h, rows);
+    const [rise, set] = TIMES[clock];
+    const b = headerLayout('before', cb, w, lang, title, rise, set, false), a = headerLayout('after', ca, w, lang, title, rise, set, false);
+    const s = (x, c) => x.row ? `row ${x.row.time}` : `stack ${V[c === b ? 'before' : 'after'][c === b ? cb : ca].sun}`;
+    L.push(`| ${name} | ${title} ${clock} | ${cb}→${ca} | ${b.titleSize}→**${a.titleSize}** | ${s(b, b)}→**${s(a, a)}** | ${b.wd.toFixed(1)}→**${a.wd.toFixed(1)}** |`);
+  }
+  // measured weekday width constant
+  const em = Math.max(...WD.en.map(d => med(d, 1)));
+  L.push('', `widest EN weekday (Roboto Medium, ls 0): ${em.toFixed(3)} em; with ls −0.03: ${(em - .09).toFixed(3)} em`);
+  L.push(`"30" synthesized-bold width: ${bold('30', 1).toFixed(3)} em; "廿九" ${tw('廿九', 1, 400).toFixed(3)} em`);
+  return L.join('\n');
+}
+
+// ============================== MAIN ==============================
+document.fonts.ready.then(() => {
+  const q = new URLSearchParams(location.search), only = q.get('only');
+  const out = document.getElementById('out');
+  let total = 0, bad = 0;
+  for (const g of GROUPS) {
+    if (only && only !== g.id) continue;
+    out.insertAdjacentHTML('beforeend', `<h2>${g.title}</h2>`);
+    const row = document.createElement('div'); row.className = 'row'; out.appendChild(row);
+    for (const o of g.items) {
+      const fig = document.createElement('figure'); row.appendChild(fig);
+      const r = renderCard(o); fig.appendChild(r.card);
+      const fails = check(r.card); total++;
+      if (fails.length && o.v === 'after') bad++;
+      fig.insertAdjacentHTML('beforeend', `<figcaption>${caption(o, r, fails)}</figcaption>`);
+    }
+  }
+  document.getElementById('summary').innerHTML = bad
+    ? `<span class="bad">${bad} "after" mockups clip</span> (of ${total} rendered)` : `<span class="ok">All "after" mockups pass the clip checks</span> (${total} rendered)`;
+  document.body.dataset.done = '1';
+  if (q.has('tables')) document.getElementById('md').textContent = tables();
+});
+</script>
+</body>
+</html>

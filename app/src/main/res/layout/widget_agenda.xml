@@ -15,13 +15,14 @@
         android:orientation="vertical" android:gravity="center">
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
             android:gravity="center_vertical" android:baselineAligned="false">
-            <TextView android:id="@+id/agenda_primary" style="@style/WidgetText"
-                android:layout_width="0dp" android:layout_weight="1" android:maxLines="2"
+            <TextView android:id="@+id/agenda_primary" style="@style/WidgetTextBase"
+                android:layout_width="0dp" android:layout_weight="1"
                 android:fontFamily="sans-serif-medium" />
-            <TextView android:id="@+id/agenda_chip" style="@style/WidgetText" android:gravity="center"
-                android:background="@drawable/agenda_chip" android:fontFamily="sans-serif-medium" />
+            <TextView android:id="@+id/agenda_chip" style="@style/WidgetText.AgendaChip" />
         </LinearLayout>
-        <TextView android:id="@+id/agenda_secondary" style="@style/WidgetText" android:textColor="@color/cw_lunar"
-            android:layout_width="match_parent" android:maxLines="2" android:layout_marginTop="2dp" />
+        <TextView android:id="@+id/agenda_secondary" style="@style/WidgetTextBase" android:textColor="@color/cw_lunar"
+            android:layout_width="match_parent" android:layout_marginTop="2dp" />
+        <TextView android:id="@+id/agenda_chip_below" style="@style/WidgetText.AgendaChip"
+            android:layout_marginTop="2dp" android:visibility="gone" />
     </LinearLayout>
 </LinearLayout>

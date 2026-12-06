@@ -84,6 +84,7 @@ internal class WidgetViews(
         val split = SplitLayout.forBounds(width, height, grid.weeks.size)
         val size = split?.monthSize ?: if (forceMicro) LayoutSize.MICRO else LayoutSize.forBounds(width, height, grid.weeks.size)
         val view = RemoteViews(context.packageName, split?.layout ?: size.layout)
+        var agendaWidth = 0f
         var monthWidth = width
         if (split != null) {
             val padding = 2 * size.sidePadding
@@ -97,10 +98,14 @@ internal class WidgetViews(
             // The split card supplies the same padding and background as the included month.
             view.setInt(R.id.month_pane, "setBackgroundResource", 0)
             view.setViewPadding(R.id.month_pane, 0, 0, 0, 0)
-            AgendaViews(context, clock).bind(view, split, headerDay = null,
-                available - paneWidth, height, size.sidePadding, agenda.value, language, options.hideLunar)
+            agendaWidth = available - paneWidth
         }
-        val metrics = CellMetrics(size, monthWidth, height, grid.weeks.size, options.hideLunar)
+        val metrics = CellMetrics(size, monthWidth, height, grid.weeks.size, options.hideLunar,
+            useXmlOverlap = Build.VERSION.SDK_INT < 31)
+        if (split != null) {
+            AgendaViews(context, clock).bind(view, split, headerDay = null, agendaWidth, height,
+                metrics, agenda.value, language, options.hideLunar)
+        }
         view.setOnClickPendingIntent(android.R.id.background, calendarTap)
         view.setOnClickPendingIntent(R.id.sun_box, if (location == null) settingsTap else calendarTap)
         fun sunTime(instant: Instant?) = if (instant == null) {
@@ -124,21 +129,20 @@ internal class WidgetViews(
         val view = RemoteViews(context.packageName, size.cellLayout)
         val label = day.lunar.label
         val lunarSize = metrics.lunarSize(label)
-        val (numberColor, lunarColor) = when (day.role) {
-            ColorRole.TODAY -> R.color.cw_text to R.color.cw_today_lunar
-            ColorRole.ADJACENT -> R.color.cw_dim to R.color.cw_dim_lunar
-            ColorRole.WEEKEND -> R.color.cw_weekend to R.color.cw_lunar_weekend
-            ColorRole.WEEKDAY -> R.color.cw_text to R.color.cw_lunar
-        }
+        val color = context.getColor(when (day.role) {
+            ColorRole.TODAY, ColorRole.WEEKDAY -> R.color.cw_text
+            ColorRole.ADJACENT -> R.color.cw_dim
+            ColorRole.WEEKEND -> R.color.cw_weekend
+        })
         if (day.role == ColorRole.TODAY) {
             val target = if (size.compact) R.id.cell_pill else R.id.cell_root
             view.setInt(target, "setBackgroundResource", size.pill)
             if (size.compact) {
                 // Leave the entire text stack available when a six-row month fills the cell.
                 val density = context.resources.displayMetrics.density
-                val textWidth = if (options.hideLunar) metrics.number * 1.18f else maxOf(metrics.number * 1.2f, lunarSize * label.length)
+                val textWidth = maxOf(metrics.number * 1.10f, if (options.hideLunar) 0f else .98f * lunarSize * label.length)
                 val side = ((metrics.innerWidth - textWidth) / 2).coerceIn(0f, 1f)
-                val textHeight = if (options.hideLunar) 1.17f * metrics.number else 1.17f * (metrics.number + lunarSize) - .75f
+                val textHeight = if (options.hideLunar) 1.17f * metrics.number else 1.17f * (metrics.number + lunarSize) - metrics.overlap
                 val vertical = ((metrics.innerHeight - textHeight) / 2).coerceIn(0f, .5f)
                 val px = (side * density).toInt()
                 val py = (vertical * density).toInt()
@@ -148,12 +152,12 @@ internal class WidgetViews(
         view.setTextViewText(R.id.cell_num, day.date.dayOfMonth.toString())
         view.setViewVisibility(R.id.cell_lunar, if (options.hideLunar) View.GONE else View.VISIBLE)
         view.setTextViewText(R.id.cell_lunar, label)
-        view.setTextColor(R.id.cell_num, context.getColor(numberColor))
-        view.setTextColor(R.id.cell_lunar, context.getColor(lunarColor))
+        view.setTextColor(R.id.cell_num, color)
+        view.setTextColor(R.id.cell_lunar, color)
         view.setTextViewTextSize(R.id.cell_num, TypedValue.COMPLEX_UNIT_DIP, metrics.number)
         view.setTextViewTextSize(R.id.cell_lunar, TypedValue.COMPLEX_UNIT_DIP, lunarSize)
-        if (size == LayoutSize.LARGE) {
-            view.setViewPadding(R.id.cell_lunar, 0, context.resources.displayMetrics.density.toInt(), 0, 0)
+        if (Build.VERSION.SDK_INT >= 31) {
+            view.setViewLayoutMargin(R.id.cell_lunar, RemoteViews.MARGIN_TOP, -metrics.overlap, TypedValue.COMPLEX_UNIT_DIP)
         }
         return view
     }

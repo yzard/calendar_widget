@@ -1,0 +1,12 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/cell_root"
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:layout_weight="1"
+    android:layout_marginHorizontal="2dp"
+    android:layout_marginVertical="0.5dp"
+    android:orientation="vertical"
+    android:gravity="center">
+    <TextView android:id="@+id/cell_num" style="@style/WidgetText" android:letterSpacing="-0.03" android:textStyle="bold" />
+    <TextView android:id="@+id/cell_lunar" android:letterSpacing="-0.02" android:layout_marginTop="-2.5dp" style="@style/WidgetText" />
+</LinearLayout>

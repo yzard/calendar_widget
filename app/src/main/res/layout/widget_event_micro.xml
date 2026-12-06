@@ -1,13 +1,13 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools" tools:ignore="SpUsage"
-    android:id="@+id/event_row" android:layout_width="match_parent" android:layout_height="12dp"
+    android:id="@+id/event_row" android:layout_width="match_parent" android:layout_height="wrap_content"
     android:orientation="horizontal" android:gravity="center_vertical" android:baselineAligned="false">
     <ImageView android:id="@+id/event_pip" android:layout_width="2dp" android:layout_height="8dp"
         android:layout_marginEnd="3dp" android:src="@drawable/event_pip" android:scaleType="fitXY"
         android:importantForAccessibility="no" />
     <TextView android:id="@+id/event_time" style="@style/WidgetText"
-        android:layout_width="33dp" android:layout_marginEnd="2.5dp" android:textSize="7dp"
+        android:layout_width="wrap_content" android:layout_marginEnd="2.5dp"
         android:fontFamily="sans-serif-medium" />
-    <TextView android:id="@+id/event_title" style="@style/WidgetText" android:layout_width="0dp"
-        android:layout_weight="1" android:textSize="8.5dp" android:ellipsize="end" />
+    <TextView android:id="@+id/event_title" style="@style/WidgetTextBase" android:layout_width="0dp"
+        android:layout_weight="1" android:gravity="center_vertical" />
 </LinearLayout>

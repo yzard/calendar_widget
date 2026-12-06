@@ -1,0 +1,17 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/cell_root"
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:layout_weight="1"
+    android:layout_marginHorizontal="0.5dp"
+    android:orientation="vertical"
+    android:gravity="center">
+    <!-- The weighted cell centers the separate, text-sized background for today. -->
+    <LinearLayout android:id="@+id/cell_pill" tools:ignore="UselessParent"
+        android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:orientation="vertical" android:gravity="center_horizontal">
+        <TextView android:id="@+id/cell_num" style="@style/WidgetText" android:letterSpacing="-0.03" android:textStyle="bold" />
+        <TextView android:id="@+id/cell_lunar" android:letterSpacing="-0.02" android:layout_marginTop="-1.25dp" style="@style/WidgetText" />
+    </LinearLayout>
+</LinearLayout>

@@ -398,3 +398,80 @@ Build and cleanup
   The debug APK measured 1,086,995 bytes. The installed APK matched the local SHA-256 digest.
     5ce7c0fd8d79ba6afc0e732dac521b74e677c36fd33d0f6458b571ef08d6d734
   A process scan after shutdown found no running emulator, QEMU, ADB, Gradle, or Kotlin daemon.
+
+R5 typography, color and split agenda | December 5, 2026 | Base 9157d94
+
+Month grid
+  Values below are dp unless marked as em. Each arrow goes from the base build to R5.
+  Caps are upper bounds. HeaderFit measures the localized month and both clock strings.
+
+  Class   Padding (left/top/right/bottom)  Header   Weekday row   Gap to grid   Reserved   Cell margins (H/V)
+  Micro   4/4/4/3 → 4/4/4/3               13 → 13   7 → 7         0 → 0         27 → 27    .5/0 → .5/0
+  Tiny    5/5/5/4 → 4/4/4/3               16 → 17   8 → 8         1 → 0         34 → 32    .5/0 → .25/0
+  Small   8/8/8/6 → 7/7/7/5               22 → 22   11 → 13       1 → 0         48 → 47    1.5/.5 → 1/0
+  Medium  12/14/12/10 → 10/10/10/8        44 → 38   22 → 18       2 → 0         92 → 74    2/1 → 1.5/.5
+  Large   16/18/16/14 → 14/14/14/12       56 → 48   26 → 22       4 → 2        118 → 98    2/1 → 2/.5
+
+  Class   Day cap   Lunar cap    Hidden-lunar day cap   Month cap (en/zh)   Sun base/max     Weekday cap
+  Micro   11 → 12   6.5 → 8.4    13 → 15                10/9 → 11/10.5      6.5/8 → 6.5/9    6 → 6
+  Tiny    11 → 14   6.5 → 9.8    13 → 15                12/11 → 14/13.5     7/9.5 → 7.5/11   6.5 → 6.8
+  Small   15 → 24   9 → 14.4     18 → 28                16/14.5 → 18/17     9/12 → 9.4/14    8.5 → 10.5
+  Medium  20 → 28   10 → 16.8    24 → 34                30/27 → 32/29       13/17 → 14/19    13 → 14.5
+  Large   25 → 34   12 → 20.4    30 → 40                38/34 → 40/36       15/20 → 16/22    15 → 17
+
+  Micro and Tiny lunar text targets 70% of the day size. The other classes target 60%.
+  The number and lunar label use tracking of 0 → −.03 em and 0 → −.02 em.
+  Weekday tracking goes from −.025 em (compact) or 0 (other classes) to −.03 em.
+  The compact lunar top margin goes from −.75 dp to −18% of the day size on API 31+.
+  The other classes use −12%. Small and Medium previously used zero. Large added a 1 px top inset.
+  API 26–30 budgets for fixed XML overlaps of 1.25 dp (compact), 2 dp (Small), and 2.5 dp (Medium/Large).
+  The Tiny-to-Micro threshold goes from 11.54 to 12.5 dp per week after subtracting Tiny’s reserved height.
+  Both date labels use white for weekdays and today, red for weekends, and the same dim gray for adjacent dates.
+
+  Five-week examples from the design fit tables, day/lunar in dp
+    110×110 month or 250×110 split   7.90/5.47 → 8.49/5.94
+    272×234 month or 560×234 split   15.00/9.00 → 21.20/12.72
+    250×250 month                    14.21/8.88 → 19.38/11.63
+  At 96×96 with six weeks, 6.00/4.50 → 6.05/4.50. With lunar hidden, 8.11 → 9.00.
+
+Split agenda
+  Event titles and primary messages use the day-number size with a 7 dp minimum.
+  Times, secondary messages, the permission button and overflow use 82% of that size with a 6.5 dp minimum.
+  The previous fixed Micro/Tiny/Small event rows were 12/13/20 dp tall.
+  The new minimum is 1.8 times the title size. Longer titles wrap and increase the measured row height.
+  Pagination reserves the footer before adding complete rows. The right pane has no date header.
+  On the 560×234 host, titles measured 21.20 dp and times measured 17.39 dp.
+  With eight events, both languages showed five titles and times. The footer counted the remaining three.
+  At 250×110 the same eight events produced six rows and “+2 more” in English.
+
+Build
+  ./gradlew testDebugUnitTest assembleDebug lintDebug passed. All 46 unit tests passed with zero skips.
+  Android lint reported no issues. Tests cover API 30 and 35, five and six weeks, and three-character lunar labels.
+  Native text layout tests cover wrapped titles, complete times, overflow, and the narrow permission state.
+  Debug APK size in bytes: 1,086,995 → 1,095,688.
+  APK SHA-256: be176d87dd9337b5a632f63b7e043cb810e7f91cede55275747e60702cf6d060
+  The installed base.apk on calendar_cover returned the same digest.
+
+Emulator screenshots
+  Android 15 (API 35), calendar_cover at 420 dpi, with a widget host that supplies exact bounds.
+  The Chinese before/after pair uses December 5, 2026, the same bounds, locale and simulated New York location.
+  The baseline uses the debug APK from 9157d94. The 272×234 bounds come from the design’s estimate for the Fold.
+  Empty agendas use December 8 with visible calendars. The 96 dp stress case uses September 2029, a six-week month.
+  All PNGs below are crops of the installed widget from adb screencap.
+
+  docs/screenshots/r5-2x2-zh-before.png           272×234 dp, baseline
+  docs/screenshots/r5-2x2-zh-after.png            272×234 dp
+  docs/screenshots/r5-2x2-en-after.png            272×234 dp
+  docs/screenshots/r5-split-zh-events.png         560×234 dp
+  docs/screenshots/r5-split-en-events.png         560×234 dp
+  docs/screenshots/r5-split-zh-empty.png          560×234 dp
+  docs/screenshots/r5-split-en-empty.png          560×234 dp
+  docs/screenshots/r5-split-en-compact-events.png 250×110 dp
+  docs/screenshots/r5-4x4-zh.png                  250×250 dp
+  docs/screenshots/r5-4x4-en.png                  250×250 dp
+  docs/screenshots/r5-2x2-en-hidden-lunar.png     110×110 dp
+  docs/screenshots/r5-2x2-en-six-row-96dp.png      96×96 dp, SEPTEMBER and 42 lunar labels
+
+  The host measured every visible text label in the 11 after captures. Each label reached its final character.
+  No measured line exceeded its view width or used an ellipsis. Physical Fold testing remains open.
+  The test host was removed. A process scan found no running emulator, QEMU, ADB, Gradle or Kotlin daemon.

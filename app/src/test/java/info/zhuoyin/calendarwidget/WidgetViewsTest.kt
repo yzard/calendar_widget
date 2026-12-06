@@ -63,6 +63,13 @@ class WidgetViewsTest {
                 assertTrue(ancestors.all { it.visibility == View.VISIBLE })
                 assertEquals(day.lunar.label, label.text.toString())
                 assertTrue(label.textSize > 0f)
+                val color = context.getColor(when (day.role) {
+                    ColorRole.TODAY, ColorRole.WEEKDAY -> R.color.cw_text
+                    ColorRole.ADJACENT -> R.color.cw_dim
+                    ColorRole.WEEKEND -> R.color.cw_weekend
+                })
+                assertEquals(color, label.currentTextColor)
+                assertEquals(color, row.getChildAt(column).findViewById<TextView>(R.id.cell_num).currentTextColor)
             }
         }
     }
@@ -79,7 +86,7 @@ class WidgetViewsTest {
         assertVisibleLabels(LocalDate.of(2026, 12, 5), reported(SizeF(104f, 112f)), 5, R.layout.widget_tiny)
     }
 
-    @Test @Config(qualifiers = "en-rUS")
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "en-rUS-420dpi")
     fun chinesePreferenceLocalizesAgendaAndHeadersOnAnEnglishSystem() {
         val context: Context = RuntimeEnvironment.getApplication()
         MonthWidget.preferences(context).edit().putString("widgetLanguage", "zh").apply()
@@ -105,10 +112,11 @@ class WidgetViewsTest {
         val events = render(DeviceAgenda.Events(items))
         assertEquals("全天", events.label(R.id.event_time))
         assertEquals("（无标题）", events.label(R.id.event_title))
-        assertEquals("还有 1 项", events.label(R.id.agenda_more))
+        assertEquals("还有 2 项", events.label(R.id.agenda_more))
     }
 
-    @Test fun splitKeepsTheCompactCalendarAndOnlyAddsCompleteRows() {
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "en-rUS-420dpi")
+    fun splitKeepsTheCompactCalendarAndOnlyAddsCompleteRows() {
         val context: Context = RuntimeEnvironment.getApplication()
         val date = LocalDate.of(2026, 12, 5)
         val items = List(8) {
@@ -126,11 +134,11 @@ class WidgetViewsTest {
         for (id in listOf(R.id.agenda_header, R.id.agenda_date, R.id.agenda_lunar)) {
             assertEquals(View.GONE, split.findViewById<View>(id).visibility)
         }
-        assertEquals(7, split.findViewById<LinearLayout>(R.id.agenda_rows).childCount)
-        assertEquals("+1 more", split.findViewById<TextView>(R.id.agenda_more).text.toString())
+        assertEquals(6, split.findViewById<LinearLayout>(R.id.agenda_rows).childCount)
+        assertEquals("+2 more", split.findViewById<TextView>(R.id.agenda_more).text.toString())
     }
 
-    @Test @Config(qualifiers = "mdpi")
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "mdpi")
     fun hidingTheAgendaHeaderFitsTwoMoreEventsOrRemovesOverflow() {
         val context = RuntimeEnvironment.getApplication().localized(WidgetLanguage.ZH)
         val day = LocalDate.of(2026, 12, 5)
@@ -141,7 +149,7 @@ class WidgetViewsTest {
         }
         fun render(headerDay: DayCell?, count: Int): View {
             val view = RemoteViews(context.packageName, R.layout.widget_agenda)
-            binder.bind(view, SplitLayout.TINY, headerDay, 131f, 110f, 5,
+            binder.bind(view, SplitLayout.TINY, headerDay, 131f, 110f, CellMetrics(LayoutSize.TINY, 110f, 110f, 5, hideLunar = false, useXmlOverlap = false),
                 DeviceAgenda.Events(items.take(count)), WidgetLanguage.ZH, hideLunar = false)
             return view.apply(context, FrameLayout(context))
         }
@@ -151,14 +159,14 @@ class WidgetViewsTest {
         }
         assertEquals("周六 5日", withHeader.findViewById<TextView>(R.id.agenda_date).text.toString())
         assertEquals("十月廿七", withHeader.findViewById<TextView>(R.id.agenda_lunar).text.toString())
-        assertEquals(5, withHeader.findViewById<LinearLayout>(R.id.agenda_rows).childCount)
-        assertEquals("还有 3 项", withHeader.findViewById<TextView>(R.id.agenda_more).text.toString())
+        assertEquals(4, withHeader.findViewById<LinearLayout>(R.id.agenda_rows).childCount)
+        assertEquals("还有 4 项", withHeader.findViewById<TextView>(R.id.agenda_more).text.toString())
 
         val withoutHeader = render(null, 8)
-        assertEquals(7, withoutHeader.findViewById<LinearLayout>(R.id.agenda_rows).childCount)
-        assertEquals("还有 1 项", withoutHeader.findViewById<TextView>(R.id.agenda_more).text.toString())
-        val exactFit = render(null, 7)
-        assertEquals(7, exactFit.findViewById<LinearLayout>(R.id.agenda_rows).childCount)
+        assertEquals(6, withoutHeader.findViewById<LinearLayout>(R.id.agenda_rows).childCount)
+        assertEquals("还有 2 项", withoutHeader.findViewById<TextView>(R.id.agenda_more).text.toString())
+        val exactFit = render(null, 6)
+        assertEquals(6, exactFit.findViewById<LinearLayout>(R.id.agenda_rows).childCount)
         assertEquals(View.GONE, exactFit.findViewById<View>(R.id.agenda_more).visibility)
     }
 
@@ -184,7 +192,8 @@ class WidgetViewsTest {
         }
     }
 
-    @Test fun innerPortraitSplitUsesSmallMonthPaddingAndFitsEightEvents() {
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "en-rUS-360dpi")
+    fun innerPortraitSplitMatchesDayTypeAndReservesRoomForOverflow() {
         val context: Context = RuntimeEnvironment.getApplication()
         val bounds = reported(SizeF(515.56f, 265.78f))
         assertVisibleLabels(january, bounds, 6, R.layout.widget_small)
@@ -195,9 +204,81 @@ class WidgetViewsTest {
             lazy { DeviceAgenda.Events(items) }).forOptions(bounds).apply(context, FrameLayout(context))
         val density = context.resources.displayMetrics.density
         val month = widget.findViewById<LinearLayout>(R.id.month_pane)
-        assertEquals(265.78f - 2 * 8f, month.layoutParams.width / density, 1f / density)
-        assertEquals(8, widget.findViewById<LinearLayout>(R.id.agenda_rows).childCount)
-        assertEquals(View.GONE, widget.findViewById<TextView>(R.id.agenda_more).visibility)
+        assertEquals(265.78f - 2 * 7f, month.layoutParams.width / density, 1f / density)
+        assertEquals(widget.findViewById<TextView>(R.id.cell_num).textSize,
+            widget.findViewById<TextView>(R.id.event_title).textSize, 0f)
+        assertEquals(6, widget.findViewById<LinearLayout>(R.id.agenda_rows).childCount)
+        assertEquals("+2 more", widget.findViewById<TextView>(R.id.agenda_more).text.toString())
+    }
+
+    private fun measuredWidget(width: Int, height: Int, date: LocalDate, agenda: DeviceAgenda, hideLunar: Boolean): View {
+        val context = RuntimeEnvironment.getApplication().localized(WidgetLanguage.EN)
+        val remote = WidgetViews(context, 1, date, ZoneId.of("UTC"), WidgetLanguage.EN,
+            WidgetOptions(WeekStart.SUNDAY, false, hideLunar), null, lazy { agenda })
+        val widget = remote.forOptions(reported(SizeF(width.toFloat(), height.toFloat()))).apply(context, FrameLayout(context))
+        val density = context.resources.displayMetrics.density
+        fun exact(dp: Int) = View.MeasureSpec.makeMeasureSpec((dp * density).roundToInt(), View.MeasureSpec.EXACTLY)
+        widget.measure(exact(width), exact(height))
+        widget.layout(0, 0, widget.measuredWidth, widget.measuredHeight)
+        return widget
+    }
+
+    private fun assertComplete(label: TextView) {
+        val layout = label.layout
+        val last = layout.lineCount - 1
+        assertEquals(label.text.toString(), label.text.length, layout.getLineVisibleEnd(last))
+        assertEquals(0, layout.getEllipsisCount(last))
+        for (line in 0..last) {
+            assertTrue("${label.text} exceeds ${label.width}px", layout.getLineWidth(line) <= label.width)
+        }
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "en-rUS-420dpi")
+    fun leapMonthAndFullNumbersFitNarrowCells() {
+        for ((width, height) in listOf(96 to 96, 104 to 112, 180 to 215, 250 to 250)) {
+            val month = measuredWidget(width, height, LocalDate.of(2028, 6, 24), DeviceAgenda.NoCalendars, false)
+            for (id in listOf(R.id.row0, R.id.row1, R.id.row2, R.id.row3, R.id.row4, R.id.row5)) {
+                val week = month.findViewById<LinearLayout>(id)
+                for (i in 0 until week.childCount) {
+                    val cell = week.getChildAt(i)
+                    assertComplete(cell.findViewById(R.id.cell_num))
+                    assertComplete(cell.findViewById(R.id.cell_lunar))
+                }
+            }
+        }
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "en-rUS-420dpi")
+    fun wrappedTitlesAndFooterFitTogetherInANarrowAgenda() {
+        val items = List(12) {
+            AgendaItem(CalendarEvent(it.toLong(), "Meet Alex at the north entrance of the museum", 0, 1, false, null),
+                AgendaTime.ENDS_TODAY)
+        }
+        val widget = measuredWidget(250, 110, LocalDate.of(2026, 12, 5), DeviceAgenda.Events(items), false)
+        val rows = widget.findViewById<LinearLayout>(R.id.agenda_rows)
+        assertTrue(rows.childCount in 1..5)
+        for (i in 0 until rows.childCount) {
+            val row = rows.getChildAt(i)
+            val title = row.findViewById<TextView>(R.id.event_title)
+            assertTrue(title.lineCount > 1)
+            assertComplete(title)
+            assertComplete(row.findViewById(R.id.event_time))
+        }
+        val footer = widget.findViewById<TextView>(R.id.agenda_more)
+        assertEquals("+${items.size - rows.childCount} more", footer.text.toString())
+        assertComplete(footer)
+        assertTrue(footer.bottom <= widget.findViewById<View>(R.id.agenda_pane).height)
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "en-rUS-420dpi")
+    fun permissionTextFitsBesideTheLargestHiddenLunarNumbers() {
+        val widget = measuredWidget(474, 320, january, DeviceAgenda.PermissionNeeded, true)
+        assertEquals(View.VISIBLE, widget.findViewById<View>(R.id.agenda_chip_below).visibility)
+        for (id in listOf(R.id.agenda_primary, R.id.agenda_secondary, R.id.agenda_chip_below)) {
+            val label = widget.findViewById<TextView>(id)
+            assertComplete(label)
+            assertTrue(label.layout.height <= label.height)
+        }
     }
 
     @Test @Config(sdk = [30])
@@ -275,35 +356,34 @@ class WidgetViewsTest {
 
     @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "en-rUS-420dpi")
     fun fullEnglishMonthAndTwelveHourTimesChooseRowOrStackByPaneWidth() {
-        assertSunHeader(344, 352, WidgetLanguage.EN, "12", true)
+        assertSunHeader(344, 352, WidgetLanguage.EN, "12", false)
+        assertSunHeader(560, 490, WidgetLanguage.EN, "12", true)
         assertSunHeader(250, 250, WidgetLanguage.EN, "12", false)
         assertSunHeader(104, 112, WidgetLanguage.EN, "12", false)
         assertSunHeader(250, 250, WidgetLanguage.EN, "12", false, LocalDate.of(2026, 5, 5))
-        assertSunHeader(320, 150, WidgetLanguage.EN, "12", true)
+        assertSunHeader(320, 150, WidgetLanguage.EN, "12", false)
     }
 
     @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers = "en-rUS-420dpi")
     fun compactChineseRowGrowsWhenSpaceAllows() {
         assertSunHeader(110, 110, WidgetLanguage.ZH, "12", false)
-        val tight = assertSunHeader(102, 112, WidgetLanguage.ZH, "24", true)
+        assertSunHeader(102, 112, WidgetLanguage.ZH, "24", false)
         val compact = assertSunHeader(110, 110, WidgetLanguage.ZH, "24", true)
         val roomy = assertSunHeader(150, 140, WidgetLanguage.ZH, "24", true)
-        fun pairGap(widget: View) = (widget.findViewById<View>(R.id.sunset_icon).layoutParams as LinearLayout.LayoutParams).marginStart
-        assertTrue(pairGap(tight) < pairGap(compact))
         val density = compact.resources.displayMetrics.density
-        assertEquals(7f * density, compact.findViewById<TextView>(R.id.sunrise_time).textSize, .01f)
-        assertEquals(9.5f * density, roomy.findViewById<TextView>(R.id.sunrise_time).textSize, .01f)
+        assertEquals(7.5f * density, compact.findViewById<TextView>(R.id.sunrise_time).textSize, .01f)
+        assertEquals(11f * density, roomy.findViewById<TextView>(R.id.sunrise_time).textSize, .01f)
         assertTrue(roomy.findViewById<View>(R.id.sunrise_icon).width > compact.findViewById<View>(R.id.sunrise_icon).width)
     }
 
     @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [30], qualifiers = "en-rUS-420dpi")
     fun legacyRowUsesTheXmlIconAndStandardSpacingAtMinimumType() {
         assertSunHeader(104, 112, WidgetLanguage.EN, "12", false)
-        val widget = assertSunHeader(344, 352, WidgetLanguage.EN, "24", true)
+        val widget = assertSunHeader(560, 490, WidgetLanguage.EN, "24", true)
         val density = widget.resources.displayMetrics.density
-        assertEquals(15f * density, widget.findViewById<TextView>(R.id.sunrise_time).textSize, .01f)
+        assertEquals(16f * density, widget.findViewById<TextView>(R.id.sunrise_time).textSize, .01f)
         val icon = widget.findViewById<View>(R.id.sunset_icon)
-        assertEquals((19.5f * density).roundToInt(), icon.width)
+        assertEquals((20.5f * density).roundToInt(), icon.width)
         assertEquals((14 * density).roundToInt(), (icon.layoutParams as LinearLayout.LayoutParams).marginStart)
     }
 
