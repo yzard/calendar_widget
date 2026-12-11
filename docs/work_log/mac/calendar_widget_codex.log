@@ -1,0 +1,2743 @@
+Reading additional input from stdin...
+WARNING: This thread is configured to ask a human for approval. `codex exec` runs non-interactively and immediately rejects approval requests it receives.
+- To review requests yourself, run this turn from the TUI.
+- To change the thread's saved reviewer, pass `--config 'approvals_reviewer="auto_review"'` to `codex exec resume`.
+- To disable approval prompts for this and future turns, pass `--config 'approval_policy="never"'` to `codex exec resume`.
+OpenAI Codex v0.174.0
+--------
+workdir: /Users/zyin/dev
+model: gpt-6-astra
+provider: openai
+approval: on-request
+sandbox: danger-full-access
+reasoning effort: low
+reasoning summaries: none
+session id: 01a24510-39ff-73a2-ae9e-98d799d7aef8
+--------
+user
+# Task: Build and verify calendar_widget on Samsung Z Fold 8
+
+You are working on Zhuo Yin's MacBook Pro. Do ALL of this work yourself. Do not ask for confirmation. Report bugs only — do NOT change app source code.
+
+## Goal
+Copy the Android calendar widget project from the Arch Linux box, build a debug APK on this Mac, install it on the connected Samsung Z Fold 8, and verify the UI/behavior listed below. Save screenshots and write a final report.
+
+## Source (READ-ONLY)
+- Host: Arch Linux, hostname `archlinux`, user `zyin`, LAN `192.168.1.20`
+- Path: `~/dev/calendar_widget`
+- Branch: `main`
+- Commit: `3f39f44` (confirm after copy)
+- Stack: Kotlin + RemoteViews AppWidgetProvider
+- Package: `info.zhuoyin.calendarwidget`
+- minSdk 26, targetSdk 35, Gradle 8.11.1, AGP 8.9.2
+
+### Copy to Mac
+- Destination: `~/dev/calendar_widget`
+- Exclude: `.work/` (~980 MB Gradle/SDK cache), `build/`, `.gradle/`
+- Method: `rsync`/`scp`. If Mac cannot reach Arch directly, jump via NAS (`ssh nas` / ProxyJump). `git clone`/`bundle` also OK.
+- NEVER modify the Arch repo.
+- NEVER push to GitHub.
+- After copy, confirm `git rev-parse HEAD` is `3f39f44`.
+
+## Build environment on Mac
+Needs:
+- JDK 17
+- Android SDK platform 35
+- build-tools 35.0.0
+
+Install via Homebrew / `sdkmanager` if missing. Set `ANDROID_HOME` (and write `local.properties`).
+
+Then run from `~/dev/calendar_widget`:
+```bash
+printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
+./gradlew testDebugUnitTest assembleDebug lintDebug
+```
+
+Install on the phone:
+```bash
+# If a differently signed build is already installed, uninstall first:
+adb uninstall info.zhuoyin.calendarwidget   # only if needed
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+README has permission and add-widget instructions — follow them.
+
+### Phone safety rules
+- Connected device should show as Samsung Z Fold 8 / SM_F971U1 (check `adb devices -l`).
+- ONLY install/uninstall package `info.zhuoyin.calendarwidget`.
+- Do NOT touch other apps or system settings, EXCEPT temporarily changing system language for verification item 5, then restoring the original language.
+
+## Verification on real Fold 8
+Create output dir: `~/dev/calendar_widget_verify/`
+
+Take screenshots with:
+```bash
+adb exec-out screencap -p > ~/dev/calendar_widget_verify/<name>.png
+```
+
+Need at least:
+- Outer screen screenshot(s)
+- Inner screen screenshot(s)
+
+### Items to verify
+1. **Layout on outer AND inner screen sizes**
+   - DEC-style month label
+   - Sunrise/sunset strip with icons
+   - Su–Sa header
+   - Weekends red
+   - Prev/next month days dimmed
+   - Today highlighted with red-pink rounded rect
+   - Lunar small text under each date
+
+2. **Sunrise/sunset with real GPS** (user is in China)
+   - Times should be sane for the phone's real location
+   - Cross-check against a reference for that location (e.g. web sunrise/sunset for the city)
+
+3. **Tap widget → real Google Calendar month view**
+   - Not a fallback; should open actual Google Calendar for the current month
+
+4. **Settings: first-column day**
+   - Switching to Monday / Sunday / Saturday as first column works
+
+5. **System language change refresh**
+   - Change system language, confirm widget refreshes
+   - Restore original language after
+   - Doze refresh if convenient:
+     ```bash
+     adb shell dumpsys deviceidle force-idle
+     # observe / refresh
+     adb shell dumpsys deviceidle unforce
+     ```
+
+If an item truly needs a human (unfold phone for inner screen, unlock, permission dialog), try `adb` / `adb input` / computer-use first. If impossible, report exactly what the user must do.
+
+## Output
+Write a final report to: `~/dev/calendar_widget_codex_result.md`
+
+Include:
+- Build / unit test / lint results (pass/fail + key numbers/errors)
+- Pass/fail for each of the 5 verification items, with evidence
+- Absolute paths of outer and inner screenshots on the Mac
+- Bugs found (report only — do not fix code)
+- Anything that still needs the user
+
+Also keep a running log of commands and notable findings in that result file.
+
+## Connectivity note (verified)
+- `adb devices` shows Fold 8: RFGL80ME0WA / SM_F971U1 / product h8quew (connected via USB).
+- Mac cannot reach `192.168.1.20` directly (timed out).
+- NAS is reachable: `ssh nas` works (hostname `nas`).
+- Nested hop works: `ssh nas 'ssh zyin@192.168.1.20 "cd ~/dev/calendar_widget && git rev-parse HEAD"'` → `3f39f44b595b0a2d843af487af6a3648b4fb821f`
+- Suggested copy method:
+  ```bash
+  ssh nas 'ssh zyin@192.168.1.20 "cd ~/dev && tar --exclude=calendar_widget/.work --exclude=calendar_widget/build --exclude=calendar_widget/.gradle -cf - calendar_widget"' \
+    | tar -C ~/dev -xf -
+  ```
+  Or equivalent rsync-over-ProxyCommand. Confirm HEAD is `3f39f44` after extract.
+- ANDROID_HOME and JAVA_HOME are currently unset on this Mac; JDK not installed yet — install JDK 17 + Android SDK as needed.
+codex
+I’ll copy the repository through the NAS, set up the Android build tools, and run the build checks. Then I’ll verify what I can on the connected Fold, save screenshots, and document bugs and any blocked checks without changing app source code.
+exec
+/bin/zsh -lc 'pwd; ls -ld ~/dev/calendar_widget; which adb brew java; adb devices -l; ls /opt/homebrew/share/android-commandlinetools 2>/dev/null' in /Users/zyin/dev
+ exited 1 in 0ms:
+/Users/zyin/dev
+ls: /Users/zyin/dev/calendar_widget: No such file or directory
+/opt/homebrew/bin/adb
+/opt/homebrew/bin/brew
+/usr/bin/java
+List of devices attached
+RFGL80ME0WA            device usb:17825792X product:h8quew model:SM_F971U1 device:h8q transport_id:1
+
+
+exec
+/bin/zsh -lc "mkdir -p /Users/zyin/dev/calendar_widget_verify
+cat > /Users/zyin/dev/calendar_widget_codex_result.md <<'EOF'
+# Calendar widget verification
+
+## Running log
+- Started on 2026-12-05 on Zhuo Yin's MacBook Pro. App source must remain unchanged; Arch repository is read-only.
+- "'`adb devices -l`: RFGL80ME0WA, product h8quew, model SM_F971U1 connected and authorized.
+- Destination does not exist. adb and Homebrew are available; JAVA_HOME and ANDROID_HOME unset.
+EOF
+ssh nas '"'ssh zyin@192.168.1.20 \"cd ~/dev && tar --exclude=calendar_widget/.work --exclude=calendar_widget/build --exclude=calendar_widget/.gradle -cf - calendar_widget\"' | tar -C /Users/zyin/dev -xf -" in /Users/zyin/dev
+exec
+/bin/zsh -lc 'brew list --versions; ls -d ~/Library/Android/sdk /opt/homebrew/opt/openjdk* 2>/dev/null' in /Users/zyin/dev
+ exited 1 in 539ms:
+abseil 20260817.0
+ada-url 4.0.0
+aspell 0.60.8.2
+aws-c-auth 1.1.0
+aws-c-cal 1.0.0_1
+aws-c-common 1.0.6
+aws-c-compression 1.0.0
+aws-c-event-stream 1.0.0_1
+aws-c-http 1.3.1
+aws-c-io 1.1.2
+aws-c-mqtt 1.1.4
+aws-c-s3 1.5.2_3
+aws-c-sdkutils 1.0.1
+aws-checksums 1.0.1
+awscli 2.42.4
+bash 5.3.20
+boost 1.92.0
+brotli 1.2.0
+btop 1.4.7
+c-ares 1.34.8
+ca-certificates 2026-08-13 2026-11-05
+cairo 1.18.4
+capnp 1.5.0
+certifi 2026.7.22
+cffi 2.1.1
+cjson 1.7.19
+clang-format 23.1.1
+cmake 4.4.3
+dav1d 1.5.4
+deno 2.9.7
+enchant 2.8.21
+ffmpeg 9.0.2
+flac 1.5.0
+fmt 12.2.0
+fontconfig 2.18.3
+freetype 2.14.3
+fribidi 1.0.16
+gcc 16.2.0
+gettext 1.0
+gh 2.106.0
+giflib 6.1.3
+glib 2.90.0
+gmp 6.3.0
+gnutls 3.8.13_2
+graphite2 1.3.15
+harfbuzz 14.4.0
+hdrhistogram_c 0.11.10
+highway 1.4.0
+htop 3.5.3
+icu4c@78 78.3
+isl 0.28
+jemalloc 5.4.0
+jpeg-turbo 3.2.0
+jq 1.8.2
+json-c 0.19
+lame 4.0
+libarchive 3.8.9
+libass 0.17.5_1
+libb2 0.98.1
+libbluray 1.5.0
+libevent 2.1.13
+libffi 3.8.0
+libgcrypt 1.12.4
+libgpg-error 1.61
+libidn2 2.3.8
+liblinear 2.50
+libmpc 1.4.1
+libnghttp2 1.70.0
+libogg 1.3.6
+libplacebo 7.360.1
+libpng 1.6.58
+libsamplerate 0.2.2
+libsndfile 1.2.2_1
+libssh2 1.11.1_5
+libtasn1 4.21.0
+libtiff 4.7.2
+libtommath 1.3.0
+libudfread 1.2.0
+libunibreak 8.0
+libunistring 1.4.2
+libuv 1.52.1
+libvmaf 3.2.1
+libvorbis 1.3.7
+libvpx 1.17.0
+libx11 1.8.13
+libxau 1.0.12
+libxcb 1.17.0
+libxdmcp 1.1.5
+libxext 1.3.7
+libxrender 0.9.12
+libyaml 0.2.5
+little-cms2 2.19.1
+llhttp 9.4.3
+lua 5.5.1
+luajit 2.1.1788856981
+lz4 1.11.1 1.10.0
+lzo 2.10
+merve 1.2.2_3
+molten-vk 1.4.2
+mpdecimal 4.0.1
+mpfr 4.2.2
+mpg123 1.33.7
+mpv 0.41.0_9
+mujs 1.3.10
+nbytes 0.1.4
+ncurses 6.6
+nettle 4.0
+nmap 7.991
+node 26.9.0
+oniguruma 6.9.10
+openssl@3 3.6.4
+openssl@4 4.1.0
+opus 1.6.1
+p11-kit 0.26.5
+pcre2 10.48
+pixman 0.46.4
+pycparser 3.0
+python@3.11 3.11.16
+python@3.14 3.14.7
+python@3.15 3.15.2
+qrencode 4.1.1_1
+readline 8.3.6
+reattach-to-user-namespace 2.9
+rubberband 4.0.0
+ruby 4.0.7
+s2n 1.7.14
+sdl2-compat 2.32.72
+sdl3 3.4.16
+shaderc 2026.4
+simdjson 4.6.11
+simdutf 9.2.0
+sqlite 3.54.1 3.53.4
+svt-av1 4.2.0
+tcl-tk 9.0.4
+tmux 3.7c
+tree 2.3.2
+uchardet 0.0.8
+utf8proc 2.11.3
+uv 0.12.17
+uvwasi 0.0.23
+vapoursynth 80
+vulkan-headers 1.4.357.0
+vulkan-loader 1.4.357.0
+webp 1.6.0
+weechat 4.10.1
+wget 1.25.0
+x264 r3222
+x265 4.3
+xcodegen 2.46.0
+xorgproto 2025.1
+xz 5.8.4
+yt-dlp 2026.8.19_1
+zimg 3.0.6
+zstd 1.5.7_1 1.6.0
+android-platform-tools 37.0.2
+claude-code 2.1.267
+homebrew-app 0.4.3
+zsh:1: no matches found: /opt/homebrew/opt/openjdk*
+
+exec
+/bin/zsh -lc 'brew install openjdk@17 android-commandlinetools > /Users/zyin/dev/calendar_widget_verify/toolchain-install.log 2>&1' in /Users/zyin/dev
+ succeeded in 10598ms:
+exec
+/bin/zsh -lc 'git -C /Users/zyin/dev/calendar_widget rev-parse HEAD; cat /Users/zyin/dev/calendar_widget/README.md; find /Users/zyin/dev -name AGENTS.md -maxdepth 2' in /Users/zyin/dev
+ succeeded in 0ms:
+3f39f44b595b0a2d843af487af6a3648b4fb821f
+# Calendar Widget
+
+Calendar Widget shows the current month, Chinese lunar dates, and local sunrise and sunset on an Android home screen. It supports Android 8.0 (API 26) and later. The app calculates both calendars and sun times offline.
+
+![Android 15 launcher showing December 2026 with December 5 highlighted and New York sun times](docs/widget-emulator.png)
+
+The image shows the installed widget on the Android 15 emulator with a simulated New York location. The [design reference](docs/design/preview.png) uses illustrative sun times.
+
+## Build and install
+
+Use JDK 17 and the Android SDK command-line tools. The wrapper downloads Gradle 8.11.1. The project uses Android Gradle Plugin 8.9.2, Kotlin 2.1.20, and Android SDK 35.
+
+On this Arch installation, select the project toolchain in your shell.
+
+```sh
+export JAVA_HOME="$HOME/Android/jdk-17"
+export ANDROID_HOME="$HOME/Android/Sdk"
+export ANDROID_USER_HOME="$PWD/.work/android"
+export GRADLE_USER_HOME="$PWD/.work/gradle"
+```
+
+On a Mac with JDK 17 and the SDK in their usual locations, use these paths.
+
+```sh
+export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
+export ANDROID_HOME="$HOME/Library/Android/sdk"
+```
+
+From the project directory, install the SDK packages and build the APK. Accept the SDK licenses when prompted. The local properties file belongs to your machine.
+
+```sh
+export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+sdkmanager --licenses
+sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
+./gradlew testDebugUnitTest assembleDebug lintDebug
+```
+
+The Arch build keeps its debug signing key under the project’s ignored `.work/android` directory. Android requires the same signing key for an in-place update.
+
+For a Mac USB install, enable USB debugging on the phone. Connect it to the Mac and accept the debugging prompt. Run these commands from the project directory.
+
+```sh
+adb devices
+./gradlew assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+./gradlew --stop
+```
+
+## Add and configure a widget
+
+1. Touch and hold an empty area on the home screen.
+2. Open **Widgets** and add **Calendar Widget**.
+3. Choose Sunday, Monday, or Saturday as the first day of the week. Sunday is the initial choice.
+4. To show sunrise and sunset, tap **Use device location** and choose a permission level.
+5. Tap **Save**. To resize the widget, touch and hold it and drag the launcher handles.
+
+The add screen saves the week start for that widget. Launchers that support widget reconfiguration can reopen this screen. Opening Calendar Widget from the app drawer and tapping **Save** applies the choice to all widgets and sets the default for new ones.
+
+Tap the calendar grid to open the current date in Google Calendar. If Google Calendar cannot handle the request, the widget tries other installed calendar apps. The receiving app controls its calendar view.
+
+## Location and refresh
+
+Approximate location is sufficient. Precise permission also permits GPS fixes. The app requests a fresh location while its settings screen is open. It saves the most recent coordinates in private app storage. Clearing the app data removes them.
+
+Without permission, the widget uses saved coordinates. Without a saved location, both times show `--:--`. Tap **Set location** beside the sun icons to reopen settings. The times follow the phone’s time zone and 12-hour or 24-hour clock.
+
+For updates while traveling, open **Open app permissions** and select **Location → Allow all the time** if Android offers it. The widget then receives location fixes from other location clients. Travel updates depend on Android delivering a fix. Without background access, open the app to refresh the saved coordinates.
+
+The widget schedules an inexact alarm for the next local midnight. Android can delay delivery during sleep. Date, time, time zone, locale, boot, and location events also refresh the widget. The app needs neither internet access nor calendar access.
+
+## Calendar and layout
+
+The JVM tests use the same pure Kotlin lunar table as the widget. The table encodes month lengths and leap months for lunar years 1900 through 2100. Its source is ICU 78.3’s Chinese calendar evaluated at noon in UTC+08. Outside the table, Android ICU supplies the conversion. On day one the widget shows the month name, including the leap-month prefix 闰. The test fixtures include 2026-02-17 (正月) and 2026-12-05 (十月廿七). [Hong Kong Observatory conversion table](https://www.hko.gov.hk/en/gts/time/calendar/pdf/files/2026e.pdf)
+
+The offline solar calculation uses NOAA’s fractional-year equations and a 90.833° zenith. On December 5, 2026, the U.S. Naval Observatory gives 07:05 and 16:29 EST for New York. The tests allow three minutes for this approximation. Terrain and weather can affect observed times. If the sun does not rise or set that day, its time shows `--:--`. [NOAA equations](https://gml.noaa.gov/grad/solcalc/solareqns.PDF) · [U.S. Naval Observatory reference](https://aa.usno.navy.mil/api/rstt/oneday?date=2026-12-05&coords=40.7128%2C-74.0060&tz=-5)
+
+Android renders native text and vector icons in five or six rows. On Android 12 and later, the launcher selects a layout from its reported sizes. Earlier versions use portrait and landscape bounds. Rows shorter than 30 dp hide the lunar labels to keep the day numbers readable.
+
+The [build evidence](docs/build_evidence.txt) records the JVM, lint, APK, and emulator results. Physical Samsung Fold screens, Google Calendar itself, and Android 8–11 launchers still need device testing.
+/Users/zyin/dev/home_service/AGENTS.md
+/Users/zyin/dev/momento/AGENTS.md
+/Users/zyin/dev/scaler/AGENTS.md
+/Users/zyin/dev/llh-reference-intervals/AGENTS.md
+
+exec
+/bin/zsh -lc "adb -s RFGL80ME0WA shell dumpsys power | rg 'Wakefulness|Display Power'; adb -s RFGL80ME0WA shell wm size; adb -s RFGL80ME0WA shell cmd device_state help; git -C /Users/zyin/dev/calendar_widget status --short; tail -10 /Users/zyin/dev/calendar_widget_verify/toolchain-install.log; rg --files /Users/zyin/dev/calendar_widget/app/src/main" in /Users/zyin/dev
+ succeeded in 371ms:
+  mWakefulness=Awake
+  mWakefulnessChanging=false
+Display Power: com.android.server.power.PowerManagerService$3@d78da08
+mWakefulness=1
+Wakefulness Session Observer:
+  Wakefulness Session Power Group powerGroupId: 0
+Physical size: 1248x1972
+Device state manager (device_state) commands:
+  help
+    Print this help text.
+  state [reset|OVERRIDE_DEVICE_STATE]
+    Return or override emulated device state. This will not change physical state of device
+  base-state [reset|OVERRIDE_DEVICE_STATE]
+    Return or override physical device state.
+  print-state
+    Return the current device state.
+  print-states
+    Return list of currently supported device states.
+  print-states-simple
+    Return the currently supported device states in comma separated format.
+==> Auto-updating Homebrew...
+Adjust how often this is run with `$HOMEBREW_AUTO_UPDATE_SECS` or disable with
+`$HOMEBREW_NO_AUTO_UPDATE=1`. Hide these hints with `$HOMEBREW_NO_ENV_HINTS=1` (see `man brew`).
+==> Downloading bottle manifests
+/Users/zyin/dev/calendar_widget/app/src/main/java/info/zhuoyin/calendarwidget/WidgetLocation.kt
+/Users/zyin/dev/calendar_widget/app/src/main/java/info/zhuoyin/calendarwidget/WidgetViews.kt
+/Users/zyin/dev/calendar_widget/app/src/main/java/info/zhuoyin/calendarwidget/SettingsActivity.kt
+/Users/zyin/dev/calendar_widget/app/src/main/java/info/zhuoyin/calendarwidget/MonthWidget.kt
+/Users/zyin/dev/calendar_widget/app/src/main/java/info/zhuoyin/calendarwidget/OpenCalendarActivity.kt
+/Users/zyin/dev/calendar_widget/app/src/main/java/info/zhuoyin/calendarwidget/core/LunarCalendar.kt
+/Users/zyin/dev/calendar_widget/app/src/main/java/info/zhuoyin/calendarwidget/core/MonthGrid.kt
+/Users/zyin/dev/calendar_widget/app/src/main/java/info/zhuoyin/calendarwidget/core/SolarTimes.kt
+/Users/zyin/dev/calendar_widget/app/src/main/AndroidManifest.xml
+/Users/zyin/dev/calendar_widget/app/src/main/res/values-v31/dimens.xml
+/Users/zyin/dev/calendar_widget/app/src/main/res/drawable-nodpi/widget_preview.png
+/Users/zyin/dev/calendar_widget/app/src/main/res/xml/data_extraction.xml
+/Users/zyin/dev/calendar_widget/app/src/main/res/xml/month_widget.xml
+/Users/zyin/dev/calendar_widget/app/src/main/res/values/resources.xml
+/Users/zyin/dev/calendar_widget/app/src/main/res/values/settings.xml
+/Users/zyin/dev/calendar_widget/app/src/main/res/layout/widget_cell.xml
+/Users/zyin/dev/calendar_widget/app/src/main/res/layout/widget_medium.xml
+/Users/zyin/dev/calendar_widget/app/src/main/res/layout/widget_small.xml
+/Users/zyin/dev/calendar_widget/app/src/main/res/layout/settings.xml
+/Users/zyin/dev/calendar_widget/app/src/main/res/layout/widget_large.xml
+/Users/zyin/dev/calendar_widget/app/src/main/res/layout/widget_grid.xml
+/Users/zyin/dev/calendar_widget/app/src/main/res/drawable/ic_sunrise.xml
+/Users/zyin/dev/calendar_widget/app/src/main/res/drawable/bg_today.xml
+/Users/zyin/dev/calendar_widget/app/src/main/res/drawable/bg_today_large.xml
+/Users/zyin/dev/calendar_widget/app/src/main/res/drawable/bg_widget.xml
+/Users/zyin/dev/calendar_widget/app/src/main/res/drawable/app_icon.xml
+/Users/zyin/dev/calendar_widget/app/src/main/res/drawable/ic_sunset.xml
+
+exec
+/bin/zsh -lc 'adb -s RFGL80ME0WA exec-out screencap -p > /Users/zyin/dev/calendar_widget_verify/initial-screen.png
+adb -s RFGL80ME0WA shell cmd device_state print-state
+adb -s RFGL80ME0WA shell getprop persist.sys.locale
+cat /Users/zyin/dev/calendar_widget/app/src/main/java/info/zhuoyin/calendarwidget/SettingsActivity.kt' in /Users/zyin/dev
+ succeeded in 1178ms:
+0
+zh-Hans-CN
+package info.zhuoyin.calendarwidget
+
+import android.Manifest.permission.ACCESS_COARSE_LOCATION
+import android.Manifest.permission.ACCESS_FINE_LOCATION
+import android.app.Activity
+import android.appwidget.AppWidgetManager
+import android.content.Intent
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.view.View
+import android.widget.Button
+import android.widget.RadioGroup
+import android.widget.TextView
+import info.zhuoyin.calendarwidget.core.WeekStart
+
+class SettingsActivity : Activity(), LocationListener {
+    private val id by lazy {
+        intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+    }
+    private val single get() = id != AppWidgetManager.INVALID_APPWIDGET_ID
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setResult(RESULT_CANCELED)
+        setContentView(R.layout.settings)
+        findViewById<TextView>(R.id.scope).setText(if (single) R.string.this_widget else R.string.all_widgets)
+        val choices = findViewById<RadioGroup>(R.id.week_choices)
+        choices.check(when (MonthWidget.weekStart(this, id)) {
+            WeekStart.SUNDAY -> R.id.sunday
+            WeekStart.MONDAY -> R.id.monday
+            WeekStart.SATURDAY -> R.id.saturday
+        })
+        findViewById<Button>(R.id.use_location).setOnClickListener {
+            requestPermissions(arrayOf(ACCESS_COARSE_LOCATION, ACCESS_FINE_LOCATION), 1)
+        }
+        findViewById<Button>(R.id.app_permissions).setOnClickListener {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+        }
+        findViewById<Button>(R.id.save).setOnClickListener {
+            val first = when (choices.checkedRadioButtonId) {
+                R.id.saturday -> WeekStart.SATURDAY
+                R.id.monday -> WeekStart.MONDAY
+                else -> WeekStart.SUNDAY
+            }
+            val ids = if (single) intArrayOf(id) else MonthWidget.ids(this)
+            val prefs = MonthWidget.preferences(this).edit()
+            if (!single) prefs.putString("defaultWeek", first.name)
+            ids.forEach { prefs.putString("week.$it", first.name) }
+            prefs.apply()
+            MonthWidget.update(this, ids)
+            if (ids.isNotEmpty()) MonthWidget.schedule(this)
+            WidgetLocation.subscribe(this)
+            setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id))
+            finish()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        WidgetLocation.listen(this, this)
+        WidgetLocation.subscribe(this)
+        updateStatus()
+        MonthWidget.update(this)
+    }
+
+    override fun onPause() {
+        getSystemService(LocationManager::class.java).removeUpdates(this)
+        super.onPause()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 1) {
+            WidgetLocation.listen(this, this)
+            updateStatus()
+            MonthWidget.update(this)
+        }
+    }
+
+    override fun onLocationChanged(location: Location) {
+        if (WidgetLocation.store(this, location)) MonthWidget.update(this)
+        updateStatus()
+    }
+
+    // Required by LocationListener on API 26–29.
+    @Deprecated("Legacy callback")
+    override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+    override fun onProviderEnabled(provider: String) { WidgetLocation.listen(this, this) }
+    override fun onProviderDisabled(provider: String) { updateStatus() }
+
+    private fun updateStatus() {
+        val granted = WidgetLocation.allowed(this)
+        val cached = WidgetLocation.latest(this) != null
+        findViewById<TextView>(R.id.location_status).setText(when {
+            cached -> R.string.location_cached
+            granted -> R.string.location_searching
+            else -> R.string.location_missing
+        })
+        findViewById<View>(R.id.use_location).visibility = if (granted) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.background_hint).visibility =
+            if (granted && Build.VERSION.SDK_INT >= 29 && !WidgetLocation.backgroundAllowed(this)) View.VISIBLE else View.GONE
+    }
+}
+
+2026-12-05T07:17:48.217554Z ERROR codex_core::tools::router: error=unable to process image: invalid or unsupported image data
+exec
+/bin/zsh -lc "file /Users/zyin/dev/calendar_widget_verify/initial-screen.png; ls -l /Users/zyin/dev/calendar_widget_verify/initial-screen.png; tail -20 /Users/zyin/dev/calendar_widget_verify/toolchain-install.log; adb -s RFGL80ME0WA shell dumpsys window | rg 'mCurrentFocus|mDreamingLockscreen|mShowingLockscreen'; adb -s RFGL80ME0WA shell cmd device_state print-states" in /Users/zyin/dev
+ succeeded in 17ms:
+/Users/zyin/dev/calendar_widget_verify/initial-screen.png: data
+-rw-r--r--@ 1 zyin  staff  1777314 Dec  5 15:17 /Users/zyin/dev/calendar_widget_verify/initial-screen.png
+✔︎ Bottle Manifest icu4c@79 (79.1)
+✔︎ Bottle Manifest harfbuzz (15.2.0)
+✔︎ Bottle Manifest jpeg-turbo (3.2.1)
+✔︎ Bottle Manifest xz (5.8.5)
+✔︎ Bottle Manifest little-cms2 (2.20)
+✔︎ Bottle fontconfig (2.18.4)
+✔︎ Bottle brotli (1.2.1)
+✔︎ Bottle libxrender (0.9.13)
+✔︎ Bottle freetype (2.15.0)
+✔︎ Bottle xorgproto (2026.1)
+✔︎ Bottle libunistring (1.5)
+✔︎ Bottle cairo (1.18.6)
+✔︎ Bottle pcre2 (10.49)
+✔︎ Bottle libx11 (1.8.14)
+✔︎ Bottle jpeg-turbo (3.2.1)
+✔︎ Bottle xz (5.8.5)
+✔︎ Bottle little-cms2 (2.20)
+✔︎ Bottle harfbuzz (15.2.0)
+✔︎ Bottle glib (2.90.2)
+✔︎ Cask android-commandlinetools (15859902)
+  mCurrentFocus=null
+    mShowingDream=false mDreamingLockscreen=false
+  mCurrentFocus=Window{cdbc48b u0 com.ss.android.ugc.aweme/com.ss.android.ugc.aweme.splash.SplashActivity}
+    mShowingDream=false mDreamingLockscreen=false
+Supported states: [
+  DeviceState{identifier=0, name='CLOSED', app_accessible=true, cancel_when_requester_not_on_top=false},
+  DeviceState{identifier=1, name='TENT', app_accessible=true, cancel_when_requester_not_on_top=false},
+  DeviceState{identifier=2, name='HALF_OPENED', app_accessible=false, cancel_when_requester_not_on_top=false},
+  DeviceState{identifier=3, name='OPENED', app_accessible=true, cancel_when_requester_not_on_top=false},
+  DeviceState{identifier=4, name='CONCURRENT_INNER_DEFAULT', app_accessible=true, cancel_when_requester_not_on_top=true},
+  DeviceState{identifier=5, name='CONCURRENT_OUTER_DEFAULT', app_accessible=true, cancel_when_requester_not_on_top=false},
+]
+
+codex
+The copied repository matches commit `3f39f44b595b0a2d843af487af6a3648b4fb821f`, and the Fold is connected and authorized. It is currently folded, with Simplified Chinese as the system language. The JDK and Android tools are installing.
+exec
+/bin/zsh -lc "xxd -l 80 /Users/zyin/dev/calendar_widget_verify/initial-screen.png; tail -8 /Users/zyin/dev/calendar_widget_verify/toolchain-install.log; cat >> /Users/zyin/dev/calendar_widget_codex_result.md <<'EOF'
+- Copied via nested SSH tar through NAS, excluding .work/, build/, .gradle/. "'`git rev-parse HEAD` = `3f39f44b595b0a2d843af487af6a3648b4fb821f`; initial git status clean.
+- Read README permissions/widget instructions. Installing `openjdk@17` and `android-commandlinetools` with Homebrew; full log: `/Users/zyin/dev/calendar_widget_verify/toolchain-install.log`.
+- Device reports CLOSED (state 0), physical size 1248x1972, original locale `zh-Hans-CN`.
+EOF' in /Users/zyin/dev
+ succeeded in 0ms:
+00000000: 5b57 6172 6e69 6e67 5d20 4d75 6c74 6970  [Warning] Multip
+00000010: 6c65 2064 6973 706c 6179 7320 7765 7265  le displays were
+00000020: 2066 6f75 6e64 2c20 6275 7420 6e6f 2064   found, but no d
+00000030: 6973 706c 6179 2069 6420 7761 7320 7370  isplay id was sp
+00000040: 6563 6966 6965 6421 2044 6566 6175 6c74  ecified! Default
+✔︎ Bottle libx11 (1.8.14)
+✔︎ Bottle jpeg-turbo (3.2.1)
+✔︎ Bottle xz (5.8.5)
+✔︎ Bottle little-cms2 (2.20)
+✔︎ Bottle harfbuzz (15.2.0)
+✔︎ Bottle glib (2.90.2)
+✔︎ Cask android-commandlinetools (15859902)
+✔︎ Bottle icu4c@79 (79.1)
+
+exec
+/bin/zsh -lc 'adb -s RFGL80ME0WA shell dumpsys SurfaceFlinger --display-id; adb -s RFGL80ME0WA shell screencap -h; tail -6 /Users/zyin/dev/calendar_widget_verify/toolchain-install.log' in /Users/zyin/dev
+ succeeded in 85ms:
+Display 4630947004648141459 (HWC display 0): port=147 pnpId=QCM screenPartStatus=UNSUPPORTED displayName=""
+Display 4630947123231501204 (HWC display 3): port=148 pnpId=QCM screenPartStatus=UNSUPPORTED displayName=""
+
+usage: screencap [-ahp] [-d display-id] [FILENAME]
+   -h: this message
+   -a: captures all the active displays. This appends an integer postfix to the FILENAME.
+       e.g., FILENAME_0.png, FILENAME_1.png. If both -a and -d are given, it ignores -d.
+   -d: specify the display ID to capture (If the id is not given, it defaults to 4630947123231501204)
+       see "dumpsys SurfaceFlinger --display-id" for valid display IDs.
+   -p: outputs in png format.
+   --preserve-display-colors: Set to true to preserves the native display colorspace. Useful
+       for mixed HDR + SDR content, using identical processing as the display's
+   --require-dpu: Set to true to force the device to use the DPU to composite the screenshot.
+       Does nothing if the device is not able to allocate a display resource to use the DPU.
+       Setting --require-dpu also implies --preserve-display-colors.
+
+If FILENAME ends with .png it will be saved as a png.
+If FILENAME is not given, the results will be printed to stdout.
+✔︎ Bottle xz (5.8.5)
+✔︎ Bottle little-cms2 (2.20)
+✔︎ Bottle harfbuzz (15.2.0)
+✔︎ Bottle glib (2.90.2)
+✔︎ Cask android-commandlinetools (15859902)
+✔︎ Bottle icu4c@79 (79.1)
+
+exec
+/bin/zsh -lc 'adb -s RFGL80ME0WA shell input keyevent KEYCODE_HOME
+adb -s RFGL80ME0WA exec-out screencap -p -d 4630947123231501204 > /Users/zyin/dev/calendar_widget_verify/outer-before.png
+adb -s RFGL80ME0WA shell uiautomator dump /sdcard/window.xml > /dev/null
+adb -s RFGL80ME0WA pull /sdcard/window.xml /Users/zyin/dev/calendar_widget_verify/window.xml
+ tail -8 /Users/zyin/dev/calendar_widget_verify/toolchain-install.log' in /Users/zyin/dev
+ succeeded in 2860ms:
+/sdcard/window.xml: 1 file pulled, 0 skipped. 24.8 MB/s (130691 bytes in 0.005s)
+✔︎ Bottle libx11 (1.8.14)
+✔︎ Bottle jpeg-turbo (3.2.1)
+✔︎ Bottle xz (5.8.5)
+✔︎ Bottle little-cms2 (2.20)
+✔︎ Bottle harfbuzz (15.2.0)
+✔︎ Bottle glib (2.90.2)
+✔︎ Cask android-commandlinetools (15859902)
+✔︎ Bottle icu4c@79 (79.1)
+
+exec
+/bin/zsh -lc 'adb -s RFGL80ME0WA exec-out screencap -p -d 4630947123231501204 > /Users/zyin/dev/calendar_widget_verify/outer-home.png
+ tail -12 /Users/zyin/dev/calendar_widget_verify/toolchain-install.log' in /Users/zyin/dev
+ succeeded in 573ms:
+🍺  /opt/homebrew/Cellar/brotli/1.2.1: 33 files, 1.9MB
+==> Upgrading openjdk@17 dependency: libpng (1.6.58 -> 1.6.59)
+==> Pouring libpng--1.6.59.arm64_golden_gate.bottle.tar.gz
+🍺  /opt/homebrew/Cellar/libpng/1.6.59: 28 files, 1.4MB
+==> Upgrading openjdk@17 dependency: freetype (2.14.3 -> 2.15.0)
+==> Pouring freetype--2.15.0.arm64_golden_gate.bottle.1.tar.gz
+🍺  /opt/homebrew/Cellar/freetype/2.15.0: 68 files, 2.9MB
+==> Upgrading openjdk@17 dependency: libunistring (1.4.2 -> 1.5)
+==> Pouring libunistring--1.5.arm64_golden_gate.bottle.tar.gz
+🍺  /opt/homebrew/Cellar/libunistring/1.5: 59 files, 5.8MB
+==> Upgrading openjdk@17 dependency: pcre2 (10.48 -> 10.49)
+==> Pouring pcre2--10.49.arm64_golden_gate.bottle.tar.gz
+
+exec
+/bin/zsh -lc 'adb -s RFGL80ME0WA shell dumpsys package info.zhuoyin.calendarwidget | head -45; cat /Users/zyin/dev/calendar_widget/app/src/main/java/info/zhuoyin/calendarwidget/OpenCalendarActivity.kt; tail -8 /Users/zyin/dev/calendar_widget_verify/toolchain-install.log' in /Users/zyin/dev
+ succeeded in 8893ms:
+Unable to find package: info.zhuoyin.calendarwidget
+Traversing data directories for all packages:
+DU results will be shown below:
+  /data/app Top 10 directories by file + dir count:
+  =================================================
+   1. [   274 counts] //data/app
+   2. [   258 counts] //data/app/~~***********************(14fead9d)/com.zhiliaoapp.musically-DlwG8cMyxPbWL1wIQ9WoGg==/lib/arm64
+   3. [   257 counts] //data/app/~~***********************(66478e17)/com.ss.android.ugc.aweme-ix-N3gwm572iViIU4IBNKw==/lib/arm64
+   4. [   241 counts] //data/app/~~***********************(54d2f477)/com.eg.android.AlipayGphone-cKgL3ROlQPO8UqE8Avq9EQ==/lib/arm64
+   5. [   209 counts] //data/app/~~***********************(36441e2a)/com.tencent.mm-S3LKQ8tNsyRTR1v6fyOkdQ==/lib/arm64
+   6. [   163 counts] //data/app/~~***********************(9f233b2)/com.xingin.xhs-H-PLZ-1j0dLu1HNMZFXdTw==/lib/arm64
+   7. [   134 counts] //data/app/~~***********************(7fcd019b)/com.larksuite.suite-opub0g6kE7lZCq_XVPahSg==/lib/arm64
+   8. [   132 counts] //data/app/~~***********************(19e63a6a)/com.taobao.taobao-Cv-sIhJzx-tVVfoaVIw5Kg==/lib/arm64
+   9. [   113 counts] //data/app/~~***********************(50dc8a22)/com.bilibili.app.in-jkSyFK-kafuwXY8dGkEzwg==/lib/arm64
+  10. [   106 counts] //data/app/~~***********************(6356edd)/com.autonavi.minimap-z-LCpFM1mouKprFvuHxAkA==/lib/arm64
+  11. [  4970 counts] TotalFiles
+  12. [  1461 counts] TotalDirs
+  /data/app Top 10 files by size:
+  ===============================
+   1. [  3138404352 bytes] //data/app/Of*************************************(56d932ee)/Of*************************************(56d932ee).apk
+   2. [  1566056448 bytes] //data/app/Sa***************(769e9439)/Sa***************(769e9439).apk
+   3. [   631205888 bytes] //data/app/~~***********************(4afb71dd)/com.samsung.android.ssco-xKI81vc6MBSFpXVn-qNmwg==/ba*(45174e06).apk
+   4. [   537686016 bytes] //data/app/~~***********************(6519db16)/com.robinhood.android-SzqFbOPi03YCBdoJ0jmdyA==/ba*(45174e06).apk
+   5. [   506843136 bytes] //data/app/~~***********************(30139eee)/com.teslamotors.tesla-KyoIQwO4N055hnZ2pMJkLw==/sp**************(5c295713).apk
+   6. [   484716544 bytes] //data/app/~~***********************(66478e17)/com.ss.android.ugc.aweme-ix-N3gwm572iViIU4IBNKw==/oat/arm64/ba*(45174e06).vdex
+   7. [   383750144 bytes] //data/app/~~***********************(50dc8a22)/com.bilibili.app.in-jkSyFK-kafuwXY8dGkEzwg==/ba*(45174e06).apk
+   8. [   361324544 bytes] //data/app/~~***********************(f7a0d6b)/com.paypal.android.p2pmobile-QWjgnQCNMXaizUn56JyLIQ==/oat/arm64/ba*(45174e06).vdex
+   9. [   357969920 bytes] //data/app/~~***********************(66478e17)/com.ss.android.ugc.aweme-ix-N3gwm572iViIU4IBNKw==/ba*(45174e06).apk
+  10. [   344416256 bytes] //data/app/~~***********************(4a3d75da)/com.samsung.android.bixby.ondevice.zhcn-kxmL6C9sYe2OtjfjRpfDCg==/ba*(45174e06).apk
+  /data/app DU RESULT:
+  ====================
+   1. [  1278521344 bytes] //data/app/~~***********************(66478e17)/com.ss.android.ugc.aweme-ix-N3gwm572iViIU4IBNKw==
+   2. [  1190584320 bytes] //data/app/~~***********************(36441e2a)/com.tencent.mm-S3LKQ8tNsyRTR1v6fyOkdQ==
+   3. [  1080496128 bytes] //data/app/~~***********************(54d2f477)/com.eg.android.AlipayGphone-cKgL3ROlQPO8UqE8Avq9EQ==
+   4. [   934903808 bytes] //data/app/~~***********************(7fcd019b)/com.larksuite.suite-opub0g6kE7lZCq_XVPahSg==
+   5. [   879206400 bytes] //data/app/~~***********************(14fead9d)/com.zhiliaoapp.musically-DlwG8cMyxPbWL1wIQ9WoGg==
+   6. [   854720512 bytes] //data/app/~~***********************(30139eee)/com.teslamotors.tesla-KyoIQwO4N055hnZ2pMJkLw==
+   7. [   675307520 bytes] //data/app/~~***********************(6279a77c)/com.instagram.android-O5kuSeKMiLTw5h-wXX9T6w==
+   8. [   650477568 bytes] //data/app/~~***********************(6519db16)/com.robinhood.android-SzqFbOPi03YCBdoJ0jmdyA==
+   9. [   639168512 bytes] //data/app/~~***********************(9f233b2)/com.xingin.xhs-H-PLZ-1j0dLu1HNMZFXdTw==
+  10. [   631418880 bytes] //data/app/~~***********************(4afb71dd)/com.samsung.android.ssco-xKI81vc6MBSFpXVn-qNmwg==
+  11. [ 39974428672 bytes] TotalSize
+  com.android.vending, appId: 10279, volumeUuid: null
+  Top 10 directories by file + dir count:
+  =======================================
+package info.zhuoyin.calendarwidget
+
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.ContentUris
+import android.content.Intent
+import android.os.Bundle
+import android.provider.CalendarContract
+import android.widget.Toast
+
+class OpenCalendarActivity : Activity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Resolve the current date at tap time, even if the launcher delayed a refresh.
+        val uri = ContentUris.withAppendedId(CalendarContract.CONTENT_URI.buildUpon().appendPath("time").build(),
+            System.currentTimeMillis())
+        val intents = listOf(
+            Intent(Intent.ACTION_VIEW, uri).setPackage("com.google.android.calendar"),
+            Intent(Intent.ACTION_VIEW, uri),
+            Intent(Intent.ACTION_VIEW, CalendarContract.CONTENT_URI),
+            Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR)
+        )
+        val opened = intents.any {
+            try {
+                startActivity(it)
+                true
+            } catch (_: ActivityNotFoundException) {
+                false
+            } catch (_: SecurityException) {
+                false
+            }
+        }
+        if (!opened) Toast.makeText(this, R.string.no_calendar, Toast.LENGTH_LONG).show()
+        finish()
+    }
+}
+==> Pouring cairo--1.18.6.arm64_golden_gate.bottle.tar.gz
+🍺  /opt/homebrew/Cellar/cairo/1.18.6: 58 files, 4.6MB
+==> Installing openjdk@17 dependency: icu4c@79 (79.1)
+==> Pouring icu4c@79--79.1.arm64_golden_gate.bottle.tar.gz
+🍺  /opt/homebrew/Cellar/icu4c@79/79.1: 279 files, 88.6MB
+==> Upgrading openjdk@17 dependency: harfbuzz (14.4.0 -> 15.2.0)
+==> Upgrading harfbuzz dependency: fontconfig (2.18.3 -> 2.18.4)
+==> Pouring fontconfig--2.18.4.arm64_golden_gate.bottle.tar.gz
+
+exec
+/bin/zsh -lc 'cat /Users/zyin/dev/calendar_widget/app/src/main/java/info/zhuoyin/calendarwidget/WidgetViews.kt; cat /Users/zyin/dev/calendar_widget/app/src/main/java/info/zhuoyin/calendarwidget/WidgetLocation.kt' in /Users/zyin/dev
+ succeeded in 0ms:
+package info.zhuoyin.calendarwidget
+
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.content.Context
+import android.content.Intent
+import android.icu.util.Calendar
+import android.icu.util.ChineseCalendar
+import android.os.Build
+import android.os.Bundle
+import android.text.format.DateFormat
+import android.util.SizeF
+import android.util.TypedValue
+import android.view.View
+import android.widget.RemoteViews
+import info.zhuoyin.calendarwidget.core.*
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.util.Date
+
+private enum class LayoutSize(val layout: Int, val reservedHeight: Int) {
+    SMALL(R.layout.widget_small, 68),
+    MEDIUM(R.layout.widget_medium, 92),
+    LARGE(R.layout.widget_large, 118);
+
+    companion object {
+        fun forBounds(w: Float, h: Float) = when {
+            w >= 330 && h >= 340 -> LARGE
+            w >= 250 && h >= 260 -> MEDIUM
+            else -> SMALL
+        }
+    }
+}
+
+private val lunar = LunarCalendar { date ->
+    if (date in LunarTable.supportedDates) {
+        LunarTable.convert(date)
+    } else {
+        val calendar = ChineseCalendar(android.icu.util.TimeZone.getTimeZone("GMT+08:00"))
+        calendar.timeInMillis = date.atTime(12, 0).toInstant(ZoneOffset.ofHours(8)).toEpochMilli()
+        LunarDate(calendar.get(Calendar.MONTH) + 1, calendar.get(Calendar.DAY_OF_MONTH),
+            calendar.get(Calendar.IS_LEAP_MONTH) == 1)
+    }
+}
+
+internal class WidgetViews(
+    private val context: Context,
+    id: Int,
+    today: LocalDate,
+    zone: ZoneId,
+    first: WeekStart,
+    private val location: Coordinates?,
+) {
+    private val grid = MonthGrid.create(today, first, lunar)
+    private val times = location?.let { SolarTimes.calculate(today, zone, it) }
+    private val clock = DateFormat.getTimeFormat(context).apply { timeZone = java.util.TimeZone.getTimeZone(zone) }
+    private val calendarTap = PendingIntent.getActivity(context, 0,
+        Intent(context, OpenCalendarActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+    private val settingsTap = PendingIntent.getActivity(context, id,
+        Intent(context, SettingsActivity::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+
+    fun forOptions(options: Bundle): RemoteViews {
+        if (Build.VERSION.SDK_INT >= 31) {
+            @Suppress("DEPRECATION")
+            val reported = options.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES)
+                .orEmpty().filter { it.width > 0 && it.height > 0 }.distinct()
+            val sizes = if (reported.size in 1..6) reported else listOf(
+                SizeF(250f, 180f), SizeF(250f, 260f), SizeF(330f, 340f))
+            return RemoteViews(sizes.associateWith { render(it.width, it.height) })
+        }
+        fun dimension(key: String, fallback: Int) =
+            options.getInt(key).takeIf { it > 0 }?.toFloat() ?: fallback.toFloat()
+        val portrait = render(dimension(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250),
+            dimension(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 260))
+        val landscape = render(dimension(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 250),
+            dimension(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 180))
+        return RemoteViews(landscape, portrait)
+    }
+
+    private fun render(width: Float, height: Float): RemoteViews {
+        val size = LayoutSize.forBounds(width, height)
+        val rowHeight = (height - size.reservedHeight) / grid.weeks.size
+        val view = RemoteViews(context.packageName, size.layout)
+        view.setOnClickPendingIntent(android.R.id.background, calendarTap)
+        view.setOnClickPendingIntent(R.id.sun_box, if (location == null) settingsTap else calendarTap)
+        view.setViewVisibility(R.id.location_hint, if (location == null) View.VISIBLE else View.GONE)
+        view.setTextViewText(R.id.month_label, grid.title)
+        for ((id, instant) in listOf(R.id.sunrise_time to times?.sunrise, R.id.sunset_time to times?.sunset)) {
+            val text = instant?.let { clock.format(Date.from(it.plusSeconds(30))) } ?: context.getString(R.string.unavailable)
+            view.setTextViewText(id, text)
+            view.setTextColor(id, context.getColor(if (instant == null) R.color.cw_lunar else R.color.cw_text))
+        }
+        grid.headers.forEachIndexed { index, day -> view.setTextViewText(headers[index], day) }
+        for ((index, row) in rows.withIndex()) {
+            view.removeAllViews(row)
+            val week = grid.weeks.getOrNull(index)
+            view.setViewVisibility(row, if (week == null) View.GONE else View.VISIBLE)
+            week?.forEach { view.addView(row, cell(it, size, rowHeight)) }
+        }
+        return view
+    }
+
+    private fun cell(day: DayCell, size: LayoutSize, rowHeight: Float): RemoteViews {
+        val view = RemoteViews(context.packageName, R.layout.widget_cell)
+        val (numberColor, lunarColor) = when (day.role) {
+            ColorRole.TODAY -> R.color.cw_text to R.color.cw_today_lunar
+            ColorRole.ADJACENT -> R.color.cw_dim to R.color.cw_dim_lunar
+            ColorRole.WEEKEND -> R.color.cw_weekend to R.color.cw_lunar_weekend
+            ColorRole.WEEKDAY -> R.color.cw_text to R.color.cw_lunar
+        }
+        if (day.role == ColorRole.TODAY) {
+            val pill = if (size == LayoutSize.LARGE) R.drawable.bg_today_large else R.drawable.bg_today
+            view.setInt(R.id.cell_root, "setBackgroundResource", pill)
+        }
+        view.setTextViewText(R.id.cell_num, day.date.dayOfMonth.toString())
+        view.setTextViewText(R.id.cell_lunar, day.lunar.label)
+        view.setTextColor(R.id.cell_num, context.getColor(numberColor))
+        view.setTextColor(R.id.cell_lunar, context.getColor(lunarColor))
+        view.setTextViewTextSize(R.id.cell_num, TypedValue.COMPLEX_UNIT_DIP, (rowHeight * .4f).coerceIn(13f, 28f))
+        view.setTextViewTextSize(R.id.cell_lunar, TypedValue.COMPLEX_UNIT_DIP, (rowHeight * .2f).coerceIn(8f, 13f))
+        view.setViewVisibility(R.id.cell_lunar, if (rowHeight < 30) View.GONE else View.VISIBLE)
+        if (size == LayoutSize.LARGE) {
+            view.setViewPadding(R.id.cell_lunar, 0, context.resources.displayMetrics.density.toInt().coerceAtLeast(1), 0, 0)
+        }
+        return view
+    }
+
+    companion object {
+        private val rows = intArrayOf(R.id.row0, R.id.row1, R.id.row2, R.id.row3, R.id.row4, R.id.row5)
+        private val headers = intArrayOf(R.id.wd0, R.id.wd1, R.id.wd2, R.id.wd3, R.id.wd4, R.id.wd5, R.id.wd6)
+    }
+}
+package info.zhuoyin.calendarwidget
+
+import android.Manifest.permission.*
+import android.annotation.SuppressLint
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager.PERMISSION_GRANTED
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.os.Build
+import android.os.Looper
+import android.provider.Settings
+import info.zhuoyin.calendarwidget.core.Coordinates
+
+internal object WidgetLocation {
+    fun allowed(context: Context) = context.checkSelfPermission(ACCESS_COARSE_LOCATION) == PERMISSION_GRANTED ||
+        context.checkSelfPermission(ACCESS_FINE_LOCATION) == PERMISSION_GRANTED
+
+    fun backgroundAllowed(context: Context) = allowed(context) && (Build.VERSION.SDK_INT < 29 ||
+        context.checkSelfPermission(ACCESS_BACKGROUND_LOCATION) == PERMISSION_GRANTED)
+
+    fun store(context: Context, fix: Location): Boolean {
+        val prefs = MonthWidget.preferences(context)
+        // Elapsed time orders fixes across manual clock changes. It resets on reboot.
+        val boot = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
+        if (prefs.getInt("fixBoot", -2) == boot && fix.elapsedRealtimeNanos < prefs.getLong("fixElapsed", 0)) {
+            return false
+        }
+        val latitude = fix.latitude.toBits()
+        val longitude = fix.longitude.toBits()
+        val changed = !prefs.contains("latitude") || prefs.getLong("latitude", 0) != latitude ||
+            prefs.getLong("longitude", 0) != longitude
+        prefs.edit().putLong("latitude", latitude).putLong("longitude", longitude)
+            .putInt("fixBoot", boot).putLong("fixElapsed", fix.elapsedRealtimeNanos).apply()
+        return changed
+    }
+
+    @SuppressLint("MissingPermission")
+    fun latest(context: Context): Coordinates? {
+        val manager = context.getSystemService(LocationManager::class.java)
+        if (allowed(context)) {
+            val newest = manager.allProviders.mapNotNull {
+                try {
+                    manager.getLastKnownLocation(it)
+                } catch (_: SecurityException) {
+                    null // Some providers require precise location.
+                } catch (_: IllegalArgumentException) {
+                    null // Provider disappeared.
+                }
+            }.maxByOrNull { it.elapsedRealtimeNanos }
+            if (newest != null) store(context, newest)
+        }
+        val prefs = MonthWidget.preferences(context)
+        if (!prefs.contains("latitude")) return null
+        return Coordinates(Double.fromBits(prefs.getLong("latitude", 0)), Double.fromBits(prefs.getLong("longitude", 0)))
+    }
+
+    @SuppressLint("MissingPermission")
+    fun listen(context: Context, listener: LocationListener) {
+        if (!allowed(context)) return
+        val manager = context.getSystemService(LocationManager::class.java)
+        val providers = listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
+        for (provider in providers) {
+            try {
+                if (manager.isProviderEnabled(provider)) {
+                    manager.requestLocationUpdates(provider, 60_000L, 1_000f, listener, Looper.getMainLooper())
+                }
+            } catch (_: SecurityException) {
+                // Approximate permission can exclude GPS.
+            } catch (_: IllegalArgumentException) {
+                // Location hardware is optional.
+            }
+        }
+    }
+
+    private fun pending(context: Context): PendingIntent {
+        // LocationManager adds the fix to the explicit broadcast when it sends it.
+        val flags = if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
+        return PendingIntent.getBroadcast(context, 0,
+            Intent(context, MonthWidget::class.java).setAction(MonthWidget.LOCATION), flags)
+    }
+
+    @SuppressLint("MissingPermission")
+    fun subscribe(context: Context) {
+        if (!backgroundAllowed(context) || MonthWidget.ids(context).isEmpty()) return
+        val manager = context.getSystemService(LocationManager::class.java)
+        try {
+            manager.requestLocationUpdates(LocationManager.PASSIVE_PROVIDER, 60_000L, 1_000f, pending(context))
+        } catch (_: SecurityException) {
+            // Android can revoke permission while the process is active.
+        } catch (_: IllegalArgumentException) {
+            // The passive provider is optional.
+        }
+    }
+
+    fun unsubscribe(context: Context) {
+        context.getSystemService(LocationManager::class.java).removeUpdates(pending(context))
+    }
+}
+
+ succeeded in 82332ms:
+exec
+/bin/zsh -lc 'tail -12 /Users/zyin/dev/calendar_widget_verify/toolchain-install.log; ls /opt/homebrew/opt/openjdk@17/bin/java /opt/homebrew/bin/sdkmanager' in /Users/zyin/dev
+ succeeded in 0ms:
+because this is an alternate version of another formula.
+
+If you need to have openjdk@17 first in your PATH, run:
+  printf '%s\n' export\ PATH\=/opt/homebrew/opt/openjdk@17/bin:\$PATH >> ~/.zshrc
+
+For compilers to find openjdk@17 you may need to set:
+  export CPPFLAGS=-I/opt/homebrew/opt/openjdk@17/include
+==> android-commandlinetools
+Default Android SDK root is /opt/homebrew/share/android-commandlinetools
+
+android-commandlinetools requires Java. You can install the latest version with:
+  brew install --cask temurin
+/opt/homebrew/bin/sdkmanager
+/opt/homebrew/opt/openjdk@17/bin/java
+
+exec
+/bin/zsh -lc 'export JAVA_HOME=/opt/homebrew/opt/openjdk@17
+export ANDROID_HOME=/Users/zyin/Library/Android/sdk
+mkdir -p "$ANDROID_HOME"
+yes | sdkmanager --sdk_root="$ANDROID_HOME" --licenses > /Users/zyin/dev/calendar_widget_verify/sdk-licenses.log 2>&1
+sdkmanager --sdk_root="$ANDROID_HOME" '"'platforms;android-35' 'build-tools;35.0.0' > /Users/zyin/dev/calendar_widget_verify/sdk-install.log 2>&1" in /Users/zyin/dev
+codex
+JDK 17 and the Android command-line tools are installed; SDK 35 and build-tools 35.0.0 are downloading. I also found that Samsung’s screenshot command prefixes a warning when no display is specified, so I’m capturing by display ID to produce valid PNGs.
+exec
+/bin/zsh -lc 'tail -4 /Users/zyin/dev/calendar_widget_verify/sdk-install.log; cat /Users/zyin/dev/calendar_widget/app/src/main/res/xml/month_widget.xml; cat /Users/zyin/dev/calendar_widget/app/src/main/AndroidManifest.xml; adb -s RFGL80ME0WA shell pm path com.google.android.calendar' in /Users/zyin/dev
+ succeeded in 0ms:
+The 'android' binary can also be found in the cmdline-tools directory, and 'android sdk' is the replacement for 'sdkmanager'.
+To learn more about the Android CLI and how to use it, see the documentation (https://d.android.com/tools/agents/android-cli)
+
+Loading package information...                                                  Loading local repository...                                                     [                                       ] 3% Loading local repository...        [                                       ] 3% Fetch remote repository...         [=                                      ] 3% Fetch remote repository...         [=                                      ] 4% Fetch remote repository...         [=                                      ] 5% Fetch remote repository...         [==                                     ] 5% Fetch remote repository...         [==                                     ] 6% Fetch remote repository...         [==                                     ] 7% Fetch remote repository...         [==                                     ] 7% Computing updates...               [===                                    ] 8% Computing updates...               [===                                    ] 10% Computing updates...              [===                                    ] 10% Installing Android SDK Build-Tools[===                                    ] 10% Downloading build-tools_r35_macosx[====                                   ] 10% Downloading build-tools_r35_macosx[====                                   ] 11% Downloading build-tools_r35_macosx[====                                   ] 12% Downloading build-tools_r35_macosx[=====                                  ] 13% Downloading build-tools_r35_macosx[=====                                  ] 14% Downloading build-tools_r35_macosx[=====                                  ] 15% Downloading build-tools_r35_macosx[======                                 ] 15% Downloading build-tools_r35_macosx[======                                 ] 16% Downloading build-tools_r35_macosx[======                                 ] 17% Downloading build-tools_r35_macosx[=======                                ] 18% Downloading build-tools_r35_macosx[=======                                ] 19% Downloading build-tools_r35_macosx[=======                                ] 20% Downloading build-tools_r35_macosx[========                               ] 20% Downloading build-tools_r35_macosx[========                               ] 21% Downloading build-tools_r35_macosx[========                               ] 21% Unzipping...                      [========                               ] 21% Unzipping... android-15/          [========                               ] 21% Unzipping... android-15/aidl      [========                               ] 22% Unzipping... android-15/aidl      [========                               ] 22% Unzipping... android-15/lib64/    [========                               ] 22% Unzipping... android-15/lib64/libc[=========                              ] 23% Unzipping... android-15/lib64/libc[=========                              ] 23% Unzipping... android-15/lib64/libb[=========                              ] 24% Unzipping... android-15/lib64/libb[=========                              ] 24% Unzipping... android-15/lib64/libc[=========                              ] 24% Unzipping... android-15/lib64/libL[=========                              ] 25% Unzipping... android-15/lib64/libL[==========                             ] 25% Unzipping... android-15/lib64/libL[==========                             ] 26% Unzipping... android-15/lib64/libL<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedAttribute"
+    android:initialLayout="@layout/widget_medium"
+    android:previewImage="@drawable/widget_preview"
+    android:minWidth="250dp" android:minHeight="260dp"
+    android:minResizeWidth="180dp" android:minResizeHeight="160dp"
+    android:targetCellWidth="4" android:targetCellHeight="4"
+    android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen"
+    android:widgetFeatures="reconfigurable"
+    android:configure="info.zhuoyin.calendarwidget.SettingsActivity"
+    android:description="@string/widget_description"
+    android:updatePeriodMillis="0" />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <uses-feature android:name="android.hardware.location.network" android:required="false" />
+    <application android:label="@string/app_name" android:allowBackup="false"
+        android:fullBackupContent="false" android:dataExtractionRules="@xml/data_extraction"
+        android:supportsRtl="true"
+        android:theme="@style/SettingsTheme" android:icon="@drawable/app_icon">
+        <activity android:name=".SettingsActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".OpenCalendarActivity" android:exported="false"
+            android:excludeFromRecents="true" android:theme="@android:style/Theme.NoDisplay" />
+        <receiver android:name=".MonthWidget" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/month_widget" />
+        </receiver>
+    </application>
+</manifest>
+package:/data/app/~~YJUy65fckKswc_N32MGDDg==/com.google.android.calendar-edIFXAOADnuxv7oknIzlUQ==/base.apk
+package:/data/app/~~YJUy65fckKswc_N32MGDDg==/com.google.android.calendar-edIFXAOADnuxv7oknIzlUQ==/split_config.arm64_v8a.apk
+package:/data/app/~~YJUy65fckKswc_N32MGDDg==/com.google.android.calendar-edIFXAOADnuxv7oknIzlUQ==/split_config.en.apk
+package:/data/app/~~YJUy65fckKswc_N32MGDDg==/com.google.android.calendar-edIFXAOADnuxv7oknIzlUQ==/split_config.xxhdpi.apk
+package:/data/app/~~YJUy65fckKswc_N32MGDDg==/com.google.android.calendar-edIFXAOADnuxv7oknIzlUQ==/split_config.zh.apk
+
+ succeeded in 10802ms:
+exec
+/bin/zsh -lc "cat >> /Users/zyin/dev/calendar_widget_codex_result.md <<'EOF'
+- Homebrew install completed successfully. JAVA_HOME=/opt/homebrew/opt/openjdk@17; ANDROID_HOME=/Users/zyin/Library/Android/sdk. Accepted SDK licenses and requested platform 35/build-tools 35.0.0.
+- "'`pm path com.google.android.calendar` confirms actual Google Calendar is installed. Target widget package is not installed, so no uninstall needed.
+- Plain `screencap -p` includes a Samsung multi-display warning before PNG bytes. Using `screencap -p -d 4630947123231501204` for valid outer-screen captures. Inner display ID: 4630947004648141459.
+EOF
+' in /Users/zyin/dev
+ succeeded in 0ms:
+exec
+/bin/zsh -lc "export JAVA_HOME=/opt/homebrew/opt/openjdk@17
+export ANDROID_HOME=/Users/zyin/Library/Android/sdk
+printf 'sdk.dir=%s\\n' \""'$ANDROID_HOME" > local.properties
+./gradlew testDebugUnitTest assembleDebug lintDebug > /Users/zyin/dev/calendar_widget_verify/build.log 2>&1' in /Users/zyin/dev/calendar_widget
+exec
+/bin/zsh -lc 'tail -15 /Users/zyin/dev/calendar_widget_verify/build.log; cat /Users/zyin/dev/calendar_widget/app/src/main/java/info/zhuoyin/calendarwidget/MonthWidget.kt' in /Users/zyin/dev
+ succeeded in 0ms:
+Downloading https://services.gradle.org/distributions/gradle-8.11.1-bin.zip
+..........package info.zhuoyin.calendarwidget
+
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.location.Location
+import android.location.LocationManager
+import android.os.Bundle
+import info.zhuoyin.calendarwidget.core.WeekStart
+import java.time.LocalDate
+import java.time.ZoneId
+
+class MonthWidget : AppWidgetProvider() {
+    override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
+        update(context, appWidgetIds)
+        schedule(context)
+        WidgetLocation.subscribe(context)
+    }
+
+    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) {
+        update(context, intArrayOf(id))
+    }
+
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        val editor = preferences(context).edit()
+        appWidgetIds.forEach { editor.remove("week.$it") }
+        editor.apply()
+    }
+
+    override fun onDisabled(context: Context) {
+        context.getSystemService(AlarmManager::class.java).cancel(alarmIntent(context))
+        WidgetLocation.unsubscribe(context)
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            LOCATION -> {
+                @Suppress("DEPRECATION")
+                val fix = intent.getParcelableExtra<Location>(LocationManager.KEY_LOCATION_CHANGED)
+                if (fix != null && WidgetLocation.store(context, fix)) update(context)
+            }
+            MIDNIGHT, Intent.ACTION_DATE_CHANGED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED,
+            Intent.ACTION_LOCALE_CHANGED, Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
+                val ids = ids(context)
+                if (ids.isNotEmpty()) onUpdate(context, AppWidgetManager.getInstance(context), ids)
+            }
+            else -> super.onReceive(context, intent)
+        }
+    }
+
+    companion object {
+        private const val MIDNIGHT = "info.zhuoyin.calendarwidget.MIDNIGHT"
+        const val LOCATION = "info.zhuoyin.calendarwidget.LOCATION"
+
+        fun preferences(context: Context) = context.getSharedPreferences("widget", Context.MODE_PRIVATE)
+        fun ids(context: Context): IntArray = AppWidgetManager.getInstance(context)
+            .getAppWidgetIds(ComponentName(context, MonthWidget::class.java))
+
+        fun weekStart(context: Context, id: Int): WeekStart {
+            val prefs = preferences(context)
+            val name = prefs.getString("week.$id", prefs.getString("defaultWeek", WeekStart.SUNDAY.name))
+            return WeekStart.entries.find { it.name == name } ?: WeekStart.SUNDAY
+        }
+
+        fun update(context: Context, ids: IntArray = ids(context)) {
+            val manager = AppWidgetManager.getInstance(context)
+            val zone = ZoneId.systemDefault()
+            val today = LocalDate.now(zone)
+            val location = WidgetLocation.latest(context)
+            for (id in ids) {
+                val views = WidgetViews(context, id, today, zone, weekStart(context, id), location)
+                manager.updateAppWidget(id, views.forOptions(manager.getAppWidgetOptions(id)))
+            }
+        }
+
+        private fun alarmIntent(context: Context) = PendingIntent.getBroadcast(context, 0,
+            Intent(context, MonthWidget::class.java).setAction(MIDNIGHT), PendingIntent.FLAG_IMMUTABLE)
+
+        fun schedule(context: Context) {
+            val zone = ZoneId.systemDefault()
+            val next = LocalDate.now(zone).plusDays(1).atStartOfDay(zone).toInstant()
+            context.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP, next.toEpochMilli(), alarmIntent(context))
+        }
+    }
+}
+
+exec
+/bin/zsh -lc 'adb -s RFGL80ME0WA shell input swipe 610 1580 610 1580 1200' in /Users/zyin/dev
+ succeeded in 1139ms:
+exec
+/bin/zsh -lc "adb -s RFGL80ME0WA shell uiautomator dump /sdcard/window.xml > /dev/null
+adb -s RFGL80ME0WA pull /sdcard/window.xml /Users/zyin/dev/calendar_widget_verify/window.xml > /dev/null
+python3 - <<'PY'
+import xml.etree.ElementTree as E
+r=E.parse('/Users/zyin/dev/calendar_widget_verify/window.xml')
+for n in r.iter('node'):
+ if n.get('text') or n.get('content-desc'): print(n.get('text'), n.get('content-desc'), n.get('bounds'))
+PY
+tail -10 /Users/zyin/dev/calendar_widget_verify/build.log" in /Users/zyin/dev
+ succeeded in 2399ms:
+/sdcard/window.xml: 1 file pulled, 0 skipped. 19.4 MB/s (132865 bytes in 0.007s)
+ 从主屏幕向右滑动可显示个性化媒体页面。可在【设置】中开启此功能。 [0,286][126,1515]
+将媒体页面添加至主屏幕 
+
+从主屏幕向右滑动可显示个性化媒体页面。可在【设置】中开启此功能。  [0,349][63,1305]
+设置  [0,1337][63,1452]
+ 主屏幕 第 1 页，共 5 页。, 默认页面 [188,286][1061,1515]
+ widgetopia 2x2 [234,399][591,707]
+ widgetopia [234,399][591,707]
+ Stocks Widget [659,399][1016,707]
+Last fetch: 03:24  [666,407][985,435]
+SPY  [666,435][803,463]
+728.08  [803,435][872,463]
+-11.10  [872,435][1006,463]
+QQQ  [666,463][804,491]
+654.41  [804,463][870,491]
+-17.75  [870,463][1006,491]
+NVDA  [666,491][805,519]
+138.81  [805,491][869,519]
+-11.76  [869,491][1006,519]
+IBKR  [666,519][809,547]
+75.04  [809,519][865,547]
+-2.11  [865,519][1006,547]
+AAPL  [666,547][803,575]
+345.87  [803,547][871,575]
+-0.98  [871,547][1006,575]
+AMD  [666,575][806,603]
+451.14  [806,575][868,603]
+-39.35  [868,575][1006,603]
+GOOG  [666,603][805,631]
+281.75  [805,603][870,631]
+-5.99  [870,603][1006,631]
+TSLA  [666,631][804,659]
+410.65  [804,631][870,659]
+-14.11  [870,631][1006,659]
+SOXL  [666,659][808,687]
+38.20  [808,659][866,687]
+-9.42  [866,659][1006,687]
+SPCX  [666,687][805,699]
+132.01  [805,687][869,699]
+-6.73  [869,687][1006,699]
+ 当前天气和预报 [234,746][1016,1053]
+29°  [262,890][330,947]
+17:32 日落  [262,951][371,986]
+ 当前位置 雨花区 [262,990][358,1025]
+雨花区  [262,990][358,1025]
+ 晴朗 [469,761][570,863]
+ 周六,白天 大部地区晴朗,夜间 大部晴朗,高 30 度, 低 21 度,周日,白天 局部多云,夜间 大部分地区多云,高 27 度, 低 11 度,周一,白天 多云,夜间 阵雨,高 13 度, 低 6 度,周二,白天 多云,夜间 阵雨,高 7 度, 低 3 度, [586,773][988,1025]
+周六  [590,787][635,822]
+周日  [590,850][635,885]
+周一  [590,913][635,948]
+周二  [590,976][635,1011]
+30° 21°  [905,788][984,821]
+27° 11°  [910,851][984,884]
+13° 6°  [919,914][984,947]
+7° 3°  [930,977][984,1010]
+ 文件夹 [200,1073][413,1246]
+ 乐活， 文件夹 [413,1073][625,1246]
+乐活  [413,1073][625,1246]
+ AI， 文件夹， 1 条通知 [625,1073][837,1246]
+AI  [625,1073][837,1246]
+ 文件夹 [837,1073][1048,1246]
+ 文件夹， 1 条通知 [200,1246][413,1419]
+ 文件夹 [413,1246][625,1419]
+ 文件夹 [625,1246][837,1419]
+ App Store， 文件夹 [837,1246][1048,1419]
+App Store  [837,1246][1048,1419]
+ 主屏幕 第 1 页，共 5 页。, 默认页面 [1123,286][1248,1515]
+ 凯悦酒店 [1135,380][1248,553]
+凯悦酒店  [1135,380][1248,553]
+ bilibili [1135,553][1248,726]
+bilibili  [1135,553][1248,726]
+ Wise [1135,726][1248,899]
+Wise  [1135,726][1248,899]
+ 滴滴 [1135,1073][1248,1246]
+滴滴  [1135,1073][1248,1246]
+ 支付宝 [1135,1246][1248,1419]
+支付宝  [1135,1246][1248,1419]
+ 已选中 默认页面 第 1 页，共 5 页。 [582,174][666,258]
+ Google Discover 按钮 [456,1541][504,1589]
+ 第 1 页，共 5 页。, 默认页面 按钮 [504,1541][552,1589]
+ 第 2 页，共 5 页。  按钮 [552,1541][600,1589]
+ 第 3 页，共 5 页。  按钮 [600,1541][648,1589]
+ 第 4 页，共 5 页。  按钮 [648,1541][696,1589]
+ 第 5 页，共 5 页。  按钮 [696,1541][744,1589]
+ 添加页面 按钮 [744,1541][792,1589]
+壁纸和风格  [103,1698][363,1851]
+主题  [363,1698][623,1851]
+小组件  [623,1698][883,1851]
+设置  [883,1698][1144,1851]
+Welcome to Gradle 8.11.1!
+
+Here are the highlights of this release:
+ - Parallel load and store for Configuration Cache
+ - Java compilation errors at the end of the build output
+ - Consolidated report for warnings and deprecations
+
+For more details see https://docs.gradle.org/8.11.1/release-notes.html
+
+Starting a Gradle Daemon (subsequent builds will be faster)
+
+exec
+/bin/zsh -lc "cat >> /Users/zyin/dev/calendar_widget_codex_result.md <<'EOF'
+- SDK installation succeeded. Wrote ignored local.properties and started "'`./gradlew testDebugUnitTest assembleDebug lintDebug`, logging to `calendar_widget_verify/build.log`.
+- ADB Home and long-press successfully opened Samsung launcher widget controls; no human unlock required.
+EOF' in /Users/zyin/dev
+ succeeded in 0ms:
+codex
+The requested Gradle checks are running with JDK 17 and SDK 35. ADB can operate the launcher, and Google Calendar is installed, so widget setup and the calendar-tap check should be possible without manual input.
+exec
+/bin/zsh -lc 'tail -20 /Users/zyin/dev/calendar_widget_verify/build.log; adb -s RFGL80ME0WA shell input tap 750 1770' in /Users/zyin/dev
+ succeeded in 0ms:
+Downloading https://services.gradle.org/distributions/gradle-8.11.1-bin.zip
+.............10%.............20%.............30%.............40%.............50%.............60%.............70%.............80%.............90%.............100%
+
+Welcome to Gradle 8.11.1!
+
+Here are the highlights of this release:
+ - Parallel load and store for Configuration Cache
+ - Java compilation errors at the end of the build output
+ - Consolidated report for warnings and deprecations
+
+For more details see https://docs.gradle.org/8.11.1/release-notes.html
+
+Starting a Gradle Daemon (subsequent builds will be faster)
+
+exec
+/bin/zsh -lc "adb -s RFGL80ME0WA shell uiautomator dump /sdcard/window.xml > /dev/null
+adb -s RFGL80ME0WA pull /sdcard/window.xml /Users/zyin/dev/calendar_widget_verify/window.xml > /dev/null
+python3 - <<'PY'
+import xml.etree.ElementTree as E
+for n in E.parse('/Users/zyin/dev/calendar_widget_verify/window.xml').iter('node'):
+ if n.get('text') or n.get('content-desc'): print(n.get('text'), n.get('content-desc'), n.get('bounds'))
+PY" in /Users/zyin/dev
+ succeeded in 2020ms:
+/sdcard/window.xml: 1 file pulled, 0 skipped. 15.8 MB/s (51555 bytes in 0.003s)
+ 提醒 ... 2x2 [187,271][574,774]
+ 提醒 [187,271][574,674]
+全部  [225,306][299,363]
+搜题  [292,411][544,477]
+健身  [292,477][544,543]
+购买票券  [292,543][544,609]
+提醒  [187,693][574,741]
+ 应用程序定时器 ... 2x2 [674,271][1061,774]
+ 应用程序定时器 [674,271][1061,674]
+应用程序定时器  [708,309][1026,361]
+浏览器  [779,385][856,420]
+剩余 12 小时 24 分钟  [779,420][1026,465]
+相册、我的文件、笔记  [779,470][1026,505]
+超过  [779,505][1026,550]
+视频  [779,555][830,590]
+剩余 5 小时 48 分钟  [779,590][1026,635]
+应用程序定时器  [674,693][1061,741]
+ 亮屏时间 ... 2x1 [187,774][574,1033]
+ 亮屏时间 [188,774][572,933]
+亮屏时间  [236,800][421,835]
+20 分钟  [236,835][421,906]
+亮屏时间  [187,952][574,1000]
+ 单一模式 ... 2x1 [187,1033][574,1292]
+ 单一模式 [188,1033][572,1192]
+睡眠  [343,1051][408,1174]
+单一模式  [187,1211][574,1259]
+ 书签 ... 2x2 [674,774][1061,1292]
+ 书签 [674,781][1061,1184]
+0 个书签  [711,814][1032,873]
+无书签  [815,996][919,1049]
+书签  [674,1203][1061,1251]
+即时简报  [210,1413][963,1482]
+1  [1147,1422][1164,1474]
+表格  [210,1600][963,1669]
+1  [1147,1609][1164,1661]
+大众点评  [210,1787][963,1856]
+15  [1125,1796][1164,1848]
+ 搜索 [1116,157][1190,231]
+
+exec
+/bin/zsh -lc 'ls -lt ~/.gradle/daemon/8.11.1; tail -10 /Users/zyin/dev/calendar_widget_verify/build.log' in /Users/zyin/dev
+ succeeded in 0ms:
+total 48
+-rw-------@ 1 zyin  staff  15707 Dec  5 15:19 daemon-17658.out.log
+-rw-r--r--@ 1 zyin  staff     17 Dec  5 15:19 registry.bin.lock
+-rw-------@ 1 zyin  staff    350 Dec  5 15:19 registry.bin
+Welcome to Gradle 8.11.1!
+
+Here are the highlights of this release:
+ - Parallel load and store for Configuration Cache
+ - Java compilation errors at the end of the build output
+ - Consolidated report for warnings and deprecations
+
+For more details see https://docs.gradle.org/8.11.1/release-notes.html
+
+Starting a Gradle Daemon (subsequent builds will be faster)
+
+exec
+/bin/zsh -lc 'du -sh ~/.gradle/caches; tail -8 ~/.gradle/daemon/8.11.1/daemon-17658.out.log; cat /Users/zyin/dev/calendar_widget/settings.gradle.kts; cat /Users/zyin/dev/calendar_widget/build.gradle.kts' in /Users/zyin/dev
+ succeeded in 0ms:
+194M	/Users/zyin/.gradle/caches
+2026-12-05T15:19:43.126+0800 [INFO] [org.gradle.launcher.daemon.server.exec.StartBuildOrRespondWithBusy] Daemon is about to start building Build{id=c1693013-37eb-415f-a7f3-c6162ecf27e6, currentDir=/Users/zyin/dev/calendar_widget}. Dispatching build started information...
+2026-12-05T15:19:43.126+0800 [DEBUG] [org.gradle.launcher.daemon.server.SynchronizedDispatchConnection] thread 23: dispatching org.gradle.launcher.daemon.protocol.BuildStarted@8efa6dc
+2026-12-05T15:19:43.127+0800 [DEBUG] [org.gradle.launcher.daemon.server.exec.EstablishBuildEnvironment] Configuring env variables: [PATH, HISTCONTROL, XMODIFIERS, GIT_PAGER, MACH_PORT_RENDEZVOUS_PEER_VALDATION, GTK_IM_MODULE, GIT_CONFIG_COUNT, CURSOR_AGENT, ANDROID_HOME, GH_PAGER, FPATH, COLORTERM, LD_LIBRARY_PATH, NODE_REPL_TRUSTED_BROWSER_CLIENT_SHA256S, LOGNAME, GIT_CONFIG_VALUE_0, PWD, CURSOR_REQUEST_ID, INFOPATH, LANGUAGE, CODEX_MANAGED_BY_NPM, SAND_DATA_ROOT, SHELL, PAGER, SAND_PACKAGED, HOMEBREW_CELLAR, SAND_LOCAL_EXEC_GENERATION, SAND_AGENT, TMPDIR, XPC_FLAGS, LC_ALL, SAND_SENTRY_ENVIRONMENT, __CF_USER_TEXT_ENCODING, LESS, LC_CTYPE, CODEX_SESSION_ID, CODEX_MANAGED_PACKAGE_ROOT, SHLVL, FORCE_COLOR, MallocNanoZone, QT_IM_MODULE, HISTSIZE, JAVA_HOME, SAND_LAB, SAND_CLIENT_APP_VERSION, TERM, HOMEBREW_PREFIX, LANG, COMMAND_MODE, HISTFILESIZE, NODE_DISABLE_COMPILE_CACHE, _ZO_DOCTOR, CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS, __CURSOR_SANDBOX_ENV_RESTORE, CODEX_THREAD_ID, HOMEBREW_REPOSITORY, XPC_SERVICE_NAME, NO_COLOR, NODE_PATH, CODEX_CI, __CFBundleIdentifier, GIT_CONFIG_KEY_0, SAND_SENTRY_RELEASE, AGENT_TRANSCRIPTS, CURSOR_CONVERSATION_ID, CODEX_TOOL_CALL_ID, USER, SSH_AUTH_SOCK, OSLogRateLimit, EDITOR, CODEX_VERSION, HOME]
+2026-12-05T15:19:43.130+0800 [DEBUG] [org.gradle.launcher.daemon.server.exec.LogToClient] About to start relaying all logs to the client via the connection.
+2026-12-05T15:19:43.130+0800 [INFO] [org.gradle.launcher.daemon.server.exec.LogToClient] The client will now receive all logging from the daemon (pid: 17658). The daemon log file: /Users/zyin/.gradle/daemon/8.11.1/daemon-17658.out.log
+2026-12-05T15:19:43.131+0800 [INFO] [org.gradle.launcher.daemon.server.exec.LogAndCheckHealth] Starting build in new daemon [memory: 2 GiB]
+2026-12-05T15:19:43.132+0800 [DEBUG] [org.gradle.launcher.daemon.server.exec.ExecuteBuild] The daemon has started executing the build.
+2026-12-05T15:19:43.132+0800 [DEBUG] [org.gradle.launcher.daemon.server.exec.ExecuteBuild] Executing build with daemon context: DefaultDaemonContext[uid=911727b6-ca5c-46e7-a1b1-440b632bc481,javaHome=/opt/homebrew/Cellar/openjdk@17/17.0.21.1/libexec/openjdk.jdk/Contents/Home,javaVersion=17,javaVendor=Homebrew,daemonRegistryDir=/Users/zyin/.gradle/daemon,pid=17658,idleTimeout=10800000,priority=NORMAL,applyInstrumentationAgent=true,nativeServicesMode=ENABLED,daemonOpts=-Xmx2048m,-Dfile.encoding=UTF-8,-Duser.country=US,-Duser.language=en,-Duser.variant]
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = "CalendarWidget"
+include(":app")
+plugins {
+    id("com.android.application") version "8.9.2" apply false
+    id("org.jetbrains.kotlin.android") version "2.1.20" apply false
+}
+
+exec
+/bin/zsh -lc 'tail -20 /Users/zyin/dev/calendar_widget_verify/build.log; du -sh ~/.gradle/caches' in /Users/zyin/dev
+ succeeded in 0ms:
+Downloading https://services.gradle.org/distributions/gradle-8.11.1-bin.zip
+.............10%.............20%.............30%.............40%.............50%.............60%.............70%.............80%.............90%.............100%
+
+Welcome to Gradle 8.11.1!
+
+Here are the highlights of this release:
+ - Parallel load and store for Configuration Cache
+ - Java compilation errors at the end of the build output
+ - Consolidated report for warnings and deprecations
+
+For more details see https://docs.gradle.org/8.11.1/release-notes.html
+
+Starting a Gradle Daemon (subsequent builds will be faster)
+245M	/Users/zyin/.gradle/caches
+
+codex
+Gradle is still fetching dependencies for this Mac’s first build; its cache is growing and no build error has appeared. The launcher widget picker is ready for setup once the APK is available.
+exec
+/bin/zsh -lc "/opt/homebrew/opt/openjdk@17/bin/jcmd 17658 Thread.print > /Users/zyin/dev/calendar_widget_verify/gradle-threads.txt
+rg -n 'socketRead|SSLSocket|HttpClient|RUNNABLE' /Users/zyin/dev/calendar_widget_verify/gradle-threads.txt | head -20" in /Users/zyin/dev
+ succeeded in 92ms:
+61:   java.lang.Thread.State: RUNNABLE
+76:   java.lang.Thread.State: RUNNABLE
+79:   java.lang.Thread.State: RUNNABLE
+82:   java.lang.Thread.State: RUNNABLE
+85:   java.lang.Thread.State: RUNNABLE
+89:   java.lang.Thread.State: RUNNABLE
+93:   java.lang.Thread.State: RUNNABLE
+106:   java.lang.Thread.State: RUNNABLE
+122:   java.lang.Thread.State: RUNNABLE
+184:   java.lang.Thread.State: RUNNABLE
+225:   java.lang.Thread.State: RUNNABLE
+233:	at sun.security.ssl.SSLSocketInputRecord.read(java.base@17.0.21.1/SSLSocketInputRecord.java:484)
+234:	at sun.security.ssl.SSLSocketInputRecord.readFully(java.base@17.0.21.1/SSLSocketInputRecord.java:467)
+235:	at sun.security.ssl.SSLSocketInputRecord.decodeInputRecord(java.base@17.0.21.1/SSLSocketInputRecord.java:243)
+236:	at sun.security.ssl.SSLSocketInputRecord.decode(java.base@17.0.21.1/SSLSocketInputRecord.java:181)
+238:	at sun.security.ssl.SSLSocketImpl.decode(java.base@17.0.21.1/SSLSocketImpl.java:1512)
+239:	at sun.security.ssl.SSLSocketImpl.readApplicationRecord(java.base@17.0.21.1/SSLSocketImpl.java:1483)
+240:	at sun.security.ssl.SSLSocketImpl$AppInputStream.read(java.base@17.0.21.1/SSLSocketImpl.java:1069)
+599:   java.lang.Thread.State: RUNNABLE
+689:   java.lang.Thread.State: RUNNABLE
+
+exec
+/bin/zsh -lc 'tail -25 /Users/zyin/dev/calendar_widget_verify/build.log; du -sh ~/.gradle/caches' in /Users/zyin/dev
+ succeeded in 0ms:
+Downloading https://services.gradle.org/distributions/gradle-8.11.1-bin.zip
+.............10%.............20%.............30%.............40%.............50%.............60%.............70%.............80%.............90%.............100%
+
+Welcome to Gradle 8.11.1!
+
+Here are the highlights of this release:
+ - Parallel load and store for Configuration Cache
+ - Java compilation errors at the end of the build output
+ - Consolidated report for warnings and deprecations
+
+For more details see https://docs.gradle.org/8.11.1/release-notes.html
+
+Starting a Gradle Daemon (subsequent builds will be faster)
+332M	/Users/zyin/.gradle/caches
+
+exec
+/bin/zsh -lc "cat /Users/zyin/dev/calendar_widget/app/build.gradle.kts; rg -n '@Test|fun ' /Users/zyin/dev/calendar_widget/app/src/test | tail -35; adb -s RFGL80ME0WA shell date '+%Y-%m-%d %H:%M:%S %Z'" in /Users/zyin/dev
+ exited 1 in 0ms:
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+
+android {
+    namespace = "info.zhuoyin.calendarwidget"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "info.zhuoyin.calendarwidget"
+        minSdk = 26
+        targetSdk = 35
+        versionCode = 1
+        versionName = "1.0"
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+kotlin {
+    jvmToolchain(17)
+}
+
+dependencies {
+    testImplementation("junit:junit:4.13.2")
+}
+/Users/zyin/dev/calendar_widget/app/src/test/java/info/zhuoyin/calendarwidget/core/SolarTimesTest.kt:11:    @Test fun newYorkMatchesUsNavalObservatoryWithinThreeMinutes() {
+/Users/zyin/dev/calendar_widget/app/src/test/java/info/zhuoyin/calendarwidget/core/SolarTimesTest.kt:21:    @Test fun datelineEventsStayOnRequestedCivilDay() {
+/Users/zyin/dev/calendar_widget/app/src/test/java/info/zhuoyin/calendarwidget/core/SolarTimesTest.kt:30:    @Test fun polarDayAndNightHaveNoCrossings() {
+/Users/zyin/dev/calendar_widget/app/src/test/java/info/zhuoyin/calendarwidget/core/MonthGridTest.kt:8:    private fun grid(date: String, start: WeekStart) = MonthGrid.create(LocalDate.parse(date), start, LunarTable)
+/Users/zyin/dev/calendar_widget/app/src/test/java/info/zhuoyin/calendarwidget/core/MonthGridTest.kt:10:    @Test fun headersRotateInEnglish() {
+/Users/zyin/dev/calendar_widget/app/src/test/java/info/zhuoyin/calendarwidget/core/MonthGridTest.kt:16:    @Test fun eachStartProducesFiveAndSixRowMonths() {
+/Users/zyin/dev/calendar_widget/app/src/test/java/info/zhuoyin/calendarwidget/core/MonthGridTest.kt:40:    @Test fun referenceGridSpansNewYear() {
+/Users/zyin/dev/calendar_widget/app/src/test/java/info/zhuoyin/calendarwidget/core/MonthGridTest.kt:50:    @Test fun fourWeekFebruaryPadsToFive() {
+/Users/zyin/dev/calendar_widget/app/src/test/java/info/zhuoyin/calendarwidget/core/LunarCalendarTest.kt:8:    private fun lunar(date: String) = LunarTable.convert(LocalDate.parse(date))
+/Users/zyin/dev/calendar_widget/app/src/test/java/info/zhuoyin/calendarwidget/core/LunarCalendarTest.kt:10:    @Test fun newYearChangesFromLastDayToFirstMonth() {
+/Users/zyin/dev/calendar_widget/app/src/test/java/info/zhuoyin/calendarwidget/core/LunarCalendarTest.kt:17:    @Test fun decemberFixtureMatchesObservatory() {
+/Users/zyin/dev/calendar_widget/app/src/test/java/info/zhuoyin/calendarwidget/core/LunarCalendarTest.kt:25:    @Test fun leapSixthMonthRepeatsTheMonthNumber() {
+/Users/zyin/dev/calendar_widget/app/src/test/java/info/zhuoyin/calendarwidget/core/LunarCalendarTest.kt:32:    @Test fun tableCoversCompleteYearsIncludingLastDay() {
+date: Max 1 argument (see "date --help")
+
+codex
+Dependency downloads are progressing. The project has 11 JVM tests covering week starts, lunar dates, and solar calculations. I’ll use the real-device checks to assess layout and which view Google Calendar actually opens.
+exec
+/bin/zsh -lc 'adb -s RFGL80ME0WA shell date; tail -8 /Users/zyin/dev/calendar_widget_verify/build.log' in /Users/zyin/dev
+ succeeded in 0ms:
+Sat Dec  5 15:21:58 CST 2026
+Here are the highlights of this release:
+ - Parallel load and store for Configuration Cache
+ - Java compilation errors at the end of the build output
+ - Consolidated report for warnings and deprecations
+
+For more details see https://docs.gradle.org/8.11.1/release-notes.html
+
+Starting a Gradle Daemon (subsequent builds will be faster)
+
+exec
+/bin/zsh -lc 'tail -20 /Users/zyin/dev/calendar_widget_verify/build.log; du -sh ~/.gradle/caches' in /Users/zyin/dev
+ succeeded in 0ms:
+> Task :app:packageDebugResources
+> Task :app:mergeDebugResources
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug
+> Task :app:parseDebugLocalResources
+> Task :app:processDebugMainManifest
+> Task :app:processDebugManifest
+> Task :app:preDebugUnitTestBuild UP-TO-DATE
+> Task :app:processDebugManifestForPackage
+> Task :app:javaPreCompileDebug
+> Task :app:javaPreCompileDebugUnitTest
+> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :app:mergeDebugShaders
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets
+> Task :app:compressDebugAssets
+> Task :app:desugarDebugFileDependencies
+> Task :app:processDebugResources
+> Task :app:checkDebugDuplicateClasses
+677M	/Users/zyin/.gradle/caches
+
+codex
+Gradle has moved on to compilation and packaging with no errors so far. Once the checks finish, I’ll install the APK and verify location, week-start settings, and calendar navigation on the outer screen.
+exec
+/bin/zsh -lc 'tail -25 /Users/zyin/dev/calendar_widget_verify/build.log' in /Users/zyin/dev
+ succeeded in 0ms:
+> Task :app:checkDebugAarMetadata
+> Task :app:generateDebugResValues
+> Task :app:mapDebugSourceSetPaths
+> Task :app:generateDebugResources
+> Task :app:packageDebugResources
+> Task :app:mergeDebugResources
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug
+> Task :app:parseDebugLocalResources
+> Task :app:processDebugMainManifest
+> Task :app:processDebugManifest
+> Task :app:preDebugUnitTestBuild UP-TO-DATE
+> Task :app:processDebugManifestForPackage
+> Task :app:javaPreCompileDebug
+> Task :app:javaPreCompileDebugUnitTest
+> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :app:mergeDebugShaders
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets
+> Task :app:compressDebugAssets
+> Task :app:desugarDebugFileDependencies
+> Task :app:processDebugResources
+> Task :app:checkDebugDuplicateClasses
+> Task :app:compileDebugKotlin
+
+exec
+/bin/zsh -lc 'tail -25 /Users/zyin/dev/calendar_widget_verify/build.log; ls /Users/zyin/dev/calendar_widget/app/build/outputs/apk/debug/' in /Users/zyin/dev
+ succeeded in 0ms:
+> Task :app:checkDebugAarMetadata
+> Task :app:generateDebugResValues
+> Task :app:mapDebugSourceSetPaths
+> Task :app:generateDebugResources
+> Task :app:packageDebugResources
+> Task :app:mergeDebugResources
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug
+> Task :app:parseDebugLocalResources
+> Task :app:processDebugMainManifest
+> Task :app:processDebugManifest
+> Task :app:preDebugUnitTestBuild UP-TO-DATE
+> Task :app:processDebugManifestForPackage
+> Task :app:javaPreCompileDebug
+> Task :app:javaPreCompileDebugUnitTest
+> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :app:mergeDebugShaders
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets
+> Task :app:compressDebugAssets
+> Task :app:desugarDebugFileDependencies
+> Task :app:processDebugResources
+> Task :app:checkDebugDuplicateClasses
+> Task :app:compileDebugKotlin
+app-debug.apk
+output-metadata.json
+
+exec
+/bin/zsh -lc "stat -f '%Sm %N' /Users/zyin/dev/calendar_widget/app/build/outputs/apk/debug/app-debug.apk; du -sh ~/.gradle/caches; git -C /Users/zyin/dev/calendar_widget status --short; tail -8 /Users/zyin/dev/calendar_widget_verify/build.log" in /Users/zyin/dev
+ succeeded in 41ms:
+Dec  5 14:50:24 2026 /Users/zyin/dev/calendar_widget/app/build/outputs/apk/debug/app-debug.apk
+680M	/Users/zyin/.gradle/caches
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets
+> Task :app:compressDebugAssets
+> Task :app:desugarDebugFileDependencies
+> Task :app:processDebugResources
+> Task :app:checkDebugDuplicateClasses
+> Task :app:compileDebugKotlin
+
+codex
+The copy included an old APK under `app/build`; the supplied exclusion pattern only excluded the top-level `build` directory. I’ll verify that the installed APK is rebuilt on this Mac and distinguish it from that copied artifact in the report.
+exec
+/bin/zsh -lc "/opt/homebrew/opt/openjdk@17/bin/jcmd 17658 Thread.print > /Users/zyin/dev/calendar_widget_verify/gradle-threads.txt
+rg -n -A20 'SocketDispatcher.read0' /Users/zyin/dev/calendar_widget_verify/gradle-threads.txt | head -45
+tail -10 /Users/zyin/dev/calendar_widget_verify/build.log" in /Users/zyin/dev
+ succeeded in 18ms:
+> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :app:mergeDebugShaders
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets
+> Task :app:compressDebugAssets
+> Task :app:desugarDebugFileDependencies
+> Task :app:processDebugResources
+> Task :app:checkDebugDuplicateClasses
+> Task :app:compileDebugKotlin
+
+exec
+/bin/zsh -lc "rg -n -A25 'SSLSocketInputRecord|KotlinCompile|SocketDispatcher|socketRead0' /Users/zyin/dev/calendar_widget_verify/gradle-threads.txt | head -100; ps -axo pid,pcpu,etime,comm | rg 'java|kotlin'" in /Users/zyin/dev
+ succeeded in 0ms:
+1041:	at sun.security.ssl.SSLSocketInputRecord.read(java.base@17.0.21.1/SSLSocketInputRecord.java:484)
+1042:	at sun.security.ssl.SSLSocketInputRecord.readFully(java.base@17.0.21.1/SSLSocketInputRecord.java:467)
+1043:	at sun.security.ssl.SSLSocketInputRecord.decodeInputRecord(java.base@17.0.21.1/SSLSocketInputRecord.java:243)
+1044:	at sun.security.ssl.SSLSocketInputRecord.decode(java.base@17.0.21.1/SSLSocketInputRecord.java:181)
+1045-	at sun.security.ssl.SSLTransport.decode(java.base@17.0.21.1/SSLTransport.java:111)
+1046-	at sun.security.ssl.SSLSocketImpl.decode(java.base@17.0.21.1/SSLSocketImpl.java:1512)
+1047-	at sun.security.ssl.SSLSocketImpl.readApplicationRecord(java.base@17.0.21.1/SSLSocketImpl.java:1483)
+1048-	at sun.security.ssl.SSLSocketImpl$AppInputStream.read(java.base@17.0.21.1/SSLSocketImpl.java:1069)
+1049-	at org.apache.http.impl.io.SessionInputBufferImpl.streamRead(SessionInputBufferImpl.java:137)
+1050-	at org.apache.http.impl.io.SessionInputBufferImpl.read(SessionInputBufferImpl.java:197)
+1051-	at org.apache.http.impl.io.ContentLengthInputStream.read(ContentLengthInputStream.java:176)
+1052-	at org.apache.http.conn.EofSensorInputStream.read(EofSensorInputStream.java:135)
+1053-	at org.gradle.internal.resource.transfer.AbstractProgressLoggingHandler$ProgressLoggingInputStream.read(AbstractProgressLoggingHandler.java:63)
+1054-	at java.io.BufferedInputStream.read1(java.base@17.0.21.1/BufferedInputStream.java:282)
+1055-	at java.io.BufferedInputStream.read(java.base@17.0.21.1/BufferedInputStream.java:343)
+1056-	- locked <0x00000070270da2b0> (a java.io.BufferedInputStream)
+1057-	at com.google.common.io.CountingInputStream.read(CountingInputStream.java:64)
+1058-	at java.io.FilterInputStream.read(java.base@17.0.21.1/FilterInputStream.java:106)
+1059-	at org.apache.commons.io.IOUtils.copyLarge(IOUtils.java:1487)
+1060-	at org.apache.commons.io.IOUtils.copy(IOUtils.java:1107)
+1061-	at org.apache.commons.io.IOUtils.copyLarge(IOUtils.java:1460)
+1062-	at org.gradle.internal.resource.transfer.DownloadAction.execute(DownloadAction.java:59)
+1063-	at org.gradle.internal.resource.transfer.AccessorBackedExternalResource.lambda$withContentIfPresent$2(AccessorBackedExternalResource.java:105)
+1064-	at org.gradle.internal.resource.transfer.AccessorBackedExternalResource$$Lambda$2048/0x0000007801dfe290.execute(Unknown Source)
+1065-	at org.gradle.internal.resource.transfer.ProgressLoggingExternalResourceAccessor$DownloadOperation.lambda$call$0(ProgressLoggingExternalResourceAccessor.java:142)
+1066-	at org.gradle.internal.resource.transfer.ProgressLoggingExternalResourceAccessor$DownloadOperation$$Lambda$2049/0x0000007801e24320.execute(Unknown Source)
+1067-	at org.gradle.internal.resource.transfer.AbstractExternalResourceAccessor.withContent(AbstractExternalResourceAccessor.java:39)
+1068-	at org.gradle.internal.resource.transfer.DefaultExternalResourceConnector.withContent(DefaultExternalResourceConnector.java:59)
+1069-	at org.gradle.internal.resource.transfer.ProgressLoggingExternalResourceAccessor$DownloadOperation.call(ProgressLoggingExternalResourceAccessor.java:134)
+17634   0.0       04:50 /opt/homebrew/opt/openjdk@17/bin/java
+17658   0.8       04:26 /opt/homebrew/Cellar/openjdk@17/17.0.21.1/libexec/openjdk.jdk/Contents/Home/bin/java
+
+exec
+/bin/zsh -lc 'tail -18 /Users/zyin/dev/calendar_widget_verify/build.log; du -sh ~/.gradle/.tmp ~/.gradle/caches' in /Users/zyin/dev
+ succeeded in 0ms:
+> Task :app:extractDeepLinksDebug
+> Task :app:parseDebugLocalResources
+> Task :app:processDebugMainManifest
+> Task :app:processDebugManifest
+> Task :app:preDebugUnitTestBuild UP-TO-DATE
+> Task :app:processDebugManifestForPackage
+> Task :app:javaPreCompileDebug
+> Task :app:javaPreCompileDebugUnitTest
+> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :app:mergeDebugShaders
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets
+> Task :app:compressDebugAssets
+> Task :app:desugarDebugFileDependencies
+> Task :app:processDebugResources
+> Task :app:checkDebugDuplicateClasses
+> Task :app:compileDebugKotlin
+ 17M	/Users/zyin/.gradle/.tmp
+680M	/Users/zyin/.gradle/caches
+
+codex
+Compilation is waiting on a dependency download, rather than reporting a compiler failure. I’m monitoring the transfer; the existing APK has not been installed.
+exec
+/bin/zsh -lc "ls -lt ~/.gradle/.tmp | head -6; cat >> /Users/zyin/dev/calendar_widget_codex_result.md <<'EOF'
+- The supplied tar exclusion pattern did not exclude nested app/build. Detected copied APK timestamp 14:50:24; will use only newly rebuilt output, not this copied artifact. Source remains clean.
+- First Gradle run still downloading compiler dependencies. Thread inspection shows SSL dependency download, not a compiler crash.
+EOF" in /Users/zyin/dev
+ succeeded in 0ms:
+total 36968
+-rw-r--r--@ 1 zyin  staff  17833345 Dec  5 15:24 gradle_download4491155117754070971bin
+-rw-r--r--@ 1 zyin  staff      1927 Dec  5 15:22 gradle9578320872882162175.bin
+-rw-r--r--@ 1 zyin  staff      1225 Dec  5 15:22 gradle7253544505734329672.bin
+-rw-r--r--@ 1 zyin  staff        24 Dec  5 15:22 gradle12832853131043391277.bin
+-rw-r--r--@ 1 zyin  staff        61 Dec  5 15:22 gradle3263063199212314442.bin
+
+exec
+/bin/zsh -lc 'tail -8 /Users/zyin/dev/calendar_widget_verify/build.log; ls -lt ~/.gradle/.tmp | head -3' in /Users/zyin/dev
+ succeeded in 0ms:
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets
+> Task :app:compressDebugAssets
+> Task :app:desugarDebugFileDependencies
+> Task :app:processDebugResources
+> Task :app:checkDebugDuplicateClasses
+> Task :app:compileDebugKotlin
+total 39016
+-rw-r--r--@ 1 zyin  staff  19717505 Dec  5 15:25 gradle_download4491155117754070971bin
+-rw-r--r--@ 1 zyin  staff      1927 Dec  5 15:22 gradle9578320872882162175.bin
+
+codex
+The compiler dependency is downloading slowly—about 2 MB in the last half-minute. I’ll check whether the Arch build cache has that exact artifact so I can avoid a long download without changing the source repository.
+exec
+/bin/zsh -lc "ssh nas 'ssh zyin@192.168.1.20 \"find ~/dev/calendar_widget/.work/gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-compiler-embeddable -name \\\"*.jar\\\"\"'
+ls -l ~/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-compiler-embeddable/2.1.20" in /Users/zyin/dev
+ succeeded in 8503ms:
+/home/zyin/dev/calendar_widget/.work/gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-compiler-embeddable/2.1.20/4ef56b3316798316bfac7a0ae443391c9e900ea1/kotlin-compiler-embeddable-2.1.20.jar
+total 0
+drwxr-xr-x@ 3 zyin  staff  96 Dec  5 15:22 769685e6e5e60315d8ee6bdfdd08ca178137f441
+
+exec
+/bin/zsh -lc "ssh nas 'ssh zyin@192.168.1.20 \"cat /home/zyin/dev/calendar_widget/.work/gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-compiler-embeddable/2.1.20/4ef56b3316798316bfac7a0ae443391c9e900ea1/kotlin-compiler-embeddable-2.1.20.jar\"' > /Users/zyin/dev/calendar_widget_verify/kotlin-compiler-embeddable-2.1.20.jar
+shasum /Users/zyin/dev/calendar_widget_verify/kotlin-compiler-embeddable-2.1.20.jar" in /Users/zyin/dev
+exec
+/bin/zsh -lc 'tail -8 /Users/zyin/dev/calendar_widget_verify/build.log' in /Users/zyin/dev
+ succeeded in 0ms:
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets
+> Task :app:compressDebugAssets
+> Task :app:desugarDebugFileDependencies
+> Task :app:processDebugResources
+> Task :app:checkDebugDuplicateClasses
+> Task :app:compileDebugKotlin
+
+ succeeded in 34809ms:
+4ef56b3316798316bfac7a0ae443391c9e900ea1  /Users/zyin/dev/calendar_widget_verify/kotlin-compiler-embeddable-2.1.20.jar
+
+exec
+/bin/zsh -lc 'ls -lh /Users/zyin/dev/calendar_widget_verify/kotlin-compiler-embeddable-2.1.20.jar' in /Users/zyin/dev
+ succeeded in 0ms:
+-rw-r--r--@ 1 zyin  staff    54M Dec  5 15:26 /Users/zyin/dev/calendar_widget_verify/kotlin-compiler-embeddable-2.1.20.jar
+
+exec
+/bin/zsh -lc 'JAVA_HOME=/opt/homebrew/opt/openjdk@17 ./gradlew --stop' in /Users/zyin/dev/calendar_widget
+ succeeded in 328ms:
+Stopping Daemon(s)
+1 Daemon stopped
+
+ exited 1 in 443467ms:
+exec
+/bin/zsh -lc 'mkdir -p /Users/zyin/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-compiler-embeddable/2.1.20/4ef56b3316798316bfac7a0ae443391c9e900ea1
+cp /Users/zyin/dev/calendar_widget_verify/kotlin-compiler-embeddable-2.1.20.jar /Users/zyin/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-compiler-embeddable/2.1.20/4ef56b3316798316bfac7a0ae443391c9e900ea1/
+mv app/build /Users/zyin/dev/calendar_widget_verify/copied-build-not-used
+export JAVA_HOME=/opt/homebrew/opt/openjdk@17
+export ANDROID_HOME=/Users/zyin/Library/Android/sdk
+./gradlew testDebugUnitTest assembleDebug lintDebug > /Users/zyin/dev/calendar_widget_verify/build-final.log 2>&1' in /Users/zyin/dev/calendar_widget
+codex
+I copied the cached Kotlin compiler through the NAS and verified its SHA-1. I then stopped the slow download, moved the copied build outputs aside, and restarted all three checks so the APK and reports are generated fresh on this Mac.
+exec
+/bin/zsh -lc "cat >> /Users/zyin/dev/calendar_widget_codex_result.md <<'EOF'
+- Slow Maven compiler download avoided by read-only copy of exact Kotlin compiler 2.1.20 JAR from Arch cache via NAS. SHA-1 verified "'`4ef56b3316798316bfac7a0ae443391c9e900ea1`.
+- Intentionally stopped first Gradle daemon, populated local dependency cache, moved copied app/build to `calendar_widget_verify/copied-build-not-used`, and reran all requested checks. Authoritative log: `calendar_widget_verify/build-final.log`.
+EOF
+tail -15 /Users/zyin/dev/calendar_widget_verify/build-final.log' in /Users/zyin/dev
+ succeeded in 0ms:
+> Task :app:preDebugUnitTestBuild UP-TO-DATE
+> Task :app:javaPreCompileDebug
+> Task :app:javaPreCompileDebugUnitTest
+> Task :app:processDebugManifestForPackage
+> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :app:mergeDebugShaders
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets
+> Task :app:compressDebugAssets
+> Task :app:desugarDebugFileDependencies
+> Task :app:mergeDebugJniLibFolders
+> Task :app:checkDebugDuplicateClasses
+> Task :app:mergeDebugNativeLibs NO-SOURCE
+> Task :app:processDebugResources
+
+exec
+/bin/zsh -lc 'tail -20 /Users/zyin/dev/calendar_widget_verify/build-final.log' in /Users/zyin/dev
+ succeeded in 0ms:
+> Task :app:writeDebugSigningConfigVersions
+> Task :app:preDebugAndroidTestBuild SKIPPED
+> Task :app:generateDebugAndroidTestResValues
+> Task :app:extractProguardFiles
+> Task :app:compileDebugKotlin
+> Task :app:compileDebugJavaWithJavac NO-SOURCE
+> Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:processDebugJavaRes
+> Task :app:dexBuilderDebug
+> Task :app:mergeDebugGlobalSynthetics
+> Task :app:mergeProjectDexDebug
+> Task :app:mergeDebugJavaResource
+> Task :app:compileDebugUnitTestKotlin
+> Task :app:generateDebugAndroidTestLintModel
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:processDebugUnitTestJavaRes
+> Task :app:testDebugUnitTest
+> Task :app:generateDebugLintReportModel
+> Task :app:generateDebugUnitTestLintModel
+
+exec
+/bin/zsh -lc 'tail -15 /Users/zyin/dev/calendar_widget_verify/build-final.log; ls -l /Users/zyin/dev/calendar_widget/app/build/outputs/apk/debug/' in /Users/zyin/dev
+ succeeded in 0ms:
+> Task :app:mergeProjectDexDebug
+> Task :app:mergeDebugJavaResource
+> Task :app:compileDebugUnitTestKotlin
+> Task :app:generateDebugAndroidTestLintModel
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:processDebugUnitTestJavaRes
+> Task :app:testDebugUnitTest
+> Task :app:generateDebugLintReportModel
+> Task :app:generateDebugUnitTestLintModel
+> Task :app:packageDebug
+> Task :app:createDebugApkListingFileRedirect
+> Task :app:assembleDebug
+> Task :app:lintAnalyzeDebugAndroidTest
+> Task :app:lintAnalyzeDebug
+> Task :app:lintAnalyzeDebugUnitTest
+total 1872
+-rw-r--r--@ 1 zyin  staff  950289 Dec  5 15:27 app-debug.apk
+-rw-r--r--@ 1 zyin  staff     409 Dec  5 15:27 output-metadata.json
+
+ succeeded in 59888ms:
+codex
+The fresh APK has been assembled, and the unit-test task has completed. Lint is finishing. I’m installing the Mac-built APK now; no uninstall is needed because this package was absent.
+exec
+/bin/zsh -lc 'adb -s RFGL80ME0WA install -r /Users/zyin/dev/calendar_widget/app/build/outputs/apk/debug/app-debug.apk > /Users/zyin/dev/calendar_widget_verify/install.log 2>&1
+cat /Users/zyin/dev/calendar_widget_verify/install.log
+tail -12 /Users/zyin/dev/calendar_widget_verify/build-final.log
+adb -s RFGL80ME0WA shell am start -n info.zhuoyin.calendarwidget/.SettingsActivity' in /Users/zyin/dev
+ succeeded in 3742ms:
+Performing Streamed Install
+Success
+> Task :app:generateDebugUnitTestLintModel
+> Task :app:packageDebug
+> Task :app:createDebugApkListingFileRedirect
+> Task :app:assembleDebug
+> Task :app:lintAnalyzeDebugAndroidTest
+> Task :app:lintAnalyzeDebug
+> Task :app:lintAnalyzeDebugUnitTest
+> Task :app:lintReportDebug
+> Task :app:lintDebug
+
+BUILD SUCCESSFUL in 59s
+49 actionable tasks: 49 executed
+Starting: Intent { cmp=info.zhuoyin.calendarwidget/.SettingsActivity }
+
+exec
+/bin/zsh -lc "adb -s RFGL80ME0WA shell uiautomator dump /sdcard/window.xml > /dev/null
+adb -s RFGL80ME0WA pull /sdcard/window.xml /Users/zyin/dev/calendar_widget_verify/window.xml > /dev/null
+python3 - <<'PY'
+import xml.etree.ElementTree as E
+for n in E.parse('/Users/zyin/dev/calendar_widget_verify/window.xml').iter('node'):
+ if n.get('text') or n.get('content-desc'): print(n.get('text'), n.get('content-desc'), n.get('bounds'))
+PY" in /Users/zyin/dev
+ succeeded in 2340ms:
+/sdcard/window.xml: 1 file pulled, 0 skipped. 4.3 MB/s (6811 bytes in 0.002s)
+Calendar Widget  [63,173][649,279]
+First day of the week  [63,342][524,409]
+This choice applies to all your widgets and new widgets.  [63,409][1185,463]
+Sunday  [63,463][1185,589]
+Monday  [63,589][1185,715]
+Saturday  [63,715][1185,841]
+Sunrise and sunset  [63,894][489,961]
+Allow approximate location to show local sun times.  [63,961][1185,1015]
+USE DEVICE LOCATION  [63,1015][544,1141]
+OPEN APP PERMISSIONS  [63,1141][588,1267]
+SAVE  [63,1320][1185,1446]
+
+exec
+/bin/zsh -lc "adb -s RFGL80ME0WA shell input tap 300 1080
+python3 - <<'PY'
+import glob,xml.etree.ElementTree as E
+for f in glob.glob('/Users/zyin/dev/calendar_widget/app/build/test-results/testDebugUnitTest/TEST-*.xml'):
+ r=E.parse(f).getroot(); print(r.attrib)
+r=E.parse('/Users/zyin/dev/calendar_widget/app/build/reports/lint-results-debug.xml').getroot(); print('Lint issues:',len(r.findall('issue')))
+PY" in /Users/zyin/dev
+ succeeded in 0ms:
+{'name': 'info.zhuoyin.calendarwidget.core.SolarTimesTest', 'tests': '3', 'skipped': '0', 'failures': '0', 'errors': '0', 'timestamp': '2026-12-05T07:27:14', 'hostname': 'Zhuos-MacBook-Pro-2.local', 'time': '0.005'}
+{'name': 'info.zhuoyin.calendarwidget.core.MonthGridTest', 'tests': '4', 'skipped': '0', 'failures': '0', 'errors': '0', 'timestamp': '2026-12-05T07:27:14', 'hostname': 'Zhuos-MacBook-Pro-2.local', 'time': '0.013'}
+{'name': 'info.zhuoyin.calendarwidget.core.LunarCalendarTest', 'tests': '4', 'skipped': '0', 'failures': '0', 'errors': '0', 'timestamp': '2026-12-05T07:27:14', 'hostname': 'Zhuos-MacBook-Pro-2.local', 'time': '0.024'}
+Lint issues: 0
+
+exec
+/bin/zsh -lc "adb -s RFGL80ME0WA shell uiautomator dump /sdcard/window.xml > /dev/null
+adb -s RFGL80ME0WA pull /sdcard/window.xml /Users/zyin/dev/calendar_widget_verify/window.xml > /dev/null
+python3 - <<'PY'
+import xml.etree.ElementTree as E
+for n in E.parse('/Users/zyin/dev/calendar_widget_verify/window.xml').iter('node'):
+ if n.get('text') or n.get('content-desc'): print(n.get('text'), n.get('content-desc'), n.get('bounds'))
+PY" in /Users/zyin/dev
+ succeeded in 2038ms:
+/sdcard/window.xml: 1 file pulled, 0 skipped. 3.4 MB/s (8225 bytes in 0.002s)
+要允许“Calendar Widget”获取此设备的位置信息吗？  [162,914][1086,974]
+精确位置  [217,1016][611,1407]
+大致位置  [637,1016][1031,1407]
+使用应用时  [136,1470][1112,1601]
+仅限这一次  [136,1612][1112,1743]
+不允许  [136,1754][1112,1885]
+
+exec
+/bin/zsh -lc "adb -s RFGL80ME0WA shell input tap 400 1180
+adb -s RFGL80ME0WA shell input tap 600 1530
+cat >> /Users/zyin/dev/calendar_widget_codex_result.md <<'EOF'
+- Fresh build PASS: "'`BUILD SUCCESSFUL in 59s`, 49 actionable tasks executed. Unit tests: 11, 0 failures/errors/skips (Solar 3, MonthGrid 4, Lunar 4). Lint: 0 issues.
+- `adb install -r app/build/outputs/apk/debug/app-debug.apk`: Success. New APK timestamp 15:27, 950,289 bytes. No uninstall performed.
+- Opened SettingsActivity and requested precise location with “while using app” via Android permission dialog.
+EOF' in /Users/zyin/dev
+ succeeded in 0ms:
+exec
+/bin/zsh -lc 'adb -s RFGL80ME0WA shell run-as info.zhuoyin.calendarwidget cat shared_prefs/widget.xml; adb -s RFGL80ME0WA shell input tap 600 1380
+adb -s RFGL80ME0WA shell input keyevent KEYCODE_HOME' in /Users/zyin/dev
+ succeeded in 71ms:
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <long name="fixElapsed" value="2578993289000000" />
+    <int name="fixBoot" value="10" />
+    <long name="latitude" value="4628624306266085184" />
+    <long name="longitude" value="4637651242968405592" />
+</map>
+
+codex
+Build, all 11 unit tests, and lint passed; lint reported zero issues. The APK is installed, and the app has received and saved a device location after I granted precise location permission. I’m adding the widget next.
+exec
+/bin/zsh -lc 'adb -s RFGL80ME0WA shell input swipe 610 1580 610 1580 1200' in /Users/zyin/dev
+ succeeded in 1133ms:
+exec
+/bin/zsh -lc 'adb -s RFGL80ME0WA shell input tap 750 1770' in /Users/zyin/dev
+ succeeded in 0ms:
+exec
+/bin/zsh -lc 'adb -s RFGL80ME0WA shell input tap 1150 190' in /Users/zyin/dev
+ succeeded in 0ms:
+exec
+/bin/zsh -lc "adb -s RFGL80ME0WA shell input text Calendar
+adb -s RFGL80ME0WA shell uiautomator dump /sdcard/window.xml > /dev/null
+adb -s RFGL80ME0WA pull /sdcard/window.xml /Users/zyin/dev/calendar_widget_verify/window.xml > /dev/null
+python3 - <<'PY'
+import xml.etree.ElementTree as E
+for n in E.parse('/Users/zyin/dev/calendar_widget_verify/window.xml').iter('node'):
+ if n.get('text') or n.get('content-desc'): print(n.get('text'), n.get('content-desc'), n.get('bounds'))
+PY" in /Users/zyin/dev
+ succeeded in 2115ms:
+/sdcard/window.xml: 1 file pulled, 0 skipped. 17.2 MB/s (51308 bytes in 0.003s)
+ 录音机 ... 2x2 [187,271][574,774]
+ 录音机 [187,271][574,674]
+00:00 0秒钟 [276,337][483,444]
+ 录音 [320,491][440,611]
+录音机  [187,693][574,741]
+ 应用程序定时器 ... 2x2 [674,271][1061,774]
+ 应用程序定时器 [674,271][1061,674]
+应用程序定时器  [708,309][1026,361]
+浏览器  [779,385][856,420]
+剩余 12 小时 24 分钟  [779,420][1026,465]
+相册、我的文件、笔记  [779,470][1026,505]
+超过  [779,505][1026,550]
+视频  [779,555][830,590]
+剩余 5 小时 48 分钟  [779,590][1026,635]
+应用程序定时器  [674,693][1061,741]
+ 亮屏时间 ... 2x1 [187,774][574,1033]
+ 亮屏时间 [188,774][572,933]
+亮屏时间  [236,800][421,835]
+20 分钟  [236,835][421,906]
+亮屏时间  [187,952][574,1000]
+ 电池状态 (圆圈) ... 2x1 [187,1033][574,1293]
+ 电池状态 (圆圈) [188,1033][572,1192]
+92  [270,1135][313,1175]
+53  [445,1135][489,1175]
+电池状态 (圆圈)  [187,1211][574,1260]
+ 单个日常程序 ... 2x2 [674,774][1061,1293]
+ 单个日常程序 [674,782][1061,1185]
+会议  [712,983][1022,1146]
+单个日常程序  [674,1204][1061,1252]
+即时简报  [210,1414][963,1483]
+1  [1147,1423][1164,1475]
+表格  [210,1601][963,1670]
+1  [1147,1610][1164,1662]
+大众点评  [210,1788][963,1857]
+15  [1125,1797][1164,1849]
+搜索  [178,879][1012,953]
+ 语音搜索 [1023,864][1086,969]
+
+exec
+/bin/zsh -lc 'adb -s RFGL80ME0WA shell input tap 450 915
+adb -s RFGL80ME0WA shell input text Calendar' in /Users/zyin/dev
+ succeeded in 31ms:
+exec
+/bin/zsh -lc "adb -s RFGL80ME0WA shell uiautomator dump /sdcard/window.xml > /dev/null
+adb -s RFGL80ME0WA pull /sdcard/window.xml /Users/zyin/dev/calendar_widget_verify/window.xml > /dev/null
+python3 - <<'PY'
+import xml.etree.ElementTree as E
+for n in E.parse('/Users/zyin/dev/calendar_widget_verify/window.xml').iter('node'):
+ if n.get('text') or n.get('content-desc'): print(n.get('text'), n.get('content-desc'), n.get('bounds'))
+PY" in /Users/zyin/dev
+ succeeded in 2076ms:
+/sdcard/window.xml: 1 file pulled, 0 skipped. 17.0 MB/s (51308 bytes in 0.003s)
+ 录音机 ... 2x2 [187,271][574,774]
+ 录音机 [187,271][574,674]
+00:00 0秒钟 [276,337][483,444]
+ 录音 [320,491][440,611]
+录音机  [187,693][574,741]
+ 应用程序定时器 ... 2x2 [674,271][1061,774]
+ 应用程序定时器 [674,271][1061,674]
+应用程序定时器  [708,309][1026,361]
+浏览器  [779,385][856,420]
+剩余 12 小时 24 分钟  [779,420][1026,465]
+相册、我的文件、笔记  [779,470][1026,505]
+超过  [779,505][1026,550]
+视频  [779,555][830,590]
+剩余 5 小时 48 分钟  [779,590][1026,635]
+应用程序定时器  [674,693][1061,741]
+ 亮屏时间 ... 2x1 [187,774][574,1033]
+ 亮屏时间 [188,774][572,933]
+亮屏时间  [236,800][421,835]
+20 分钟  [236,835][421,906]
+亮屏时间  [187,952][574,1000]
+ 电池状态 (圆圈) ... 2x1 [187,1033][574,1293]
+ 电池状态 (圆圈) [188,1033][572,1192]
+92  [270,1135][313,1175]
+53  [445,1135][489,1175]
+电池状态 (圆圈)  [187,1211][574,1260]
+ 单个日常程序 ... 2x2 [674,774][1061,1293]
+ 单个日常程序 [674,782][1061,1185]
+会议  [712,983][1022,1146]
+单个日常程序  [674,1204][1061,1252]
+即时简报  [210,1414][963,1483]
+1  [1147,1423][1164,1475]
+表格  [210,1601][963,1670]
+1  [1147,1610][1164,1662]
+大众点评  [210,1788][963,1857]
+15  [1125,1797][1164,1849]
+搜索  [178,879][1012,953]
+ 语音搜索 [1023,864][1086,969]
+
+exec
+/bin/zsh -lc 'adb -s RFGL80ME0WA exec-out screencap -p -d 4630947123231501204 > /Users/zyin/dev/calendar_widget_verify/widget-picker.png' in /Users/zyin/dev
+ succeeded in 205ms:
+exec
+/bin/zsh -lc 'adb -s RFGL80ME0WA shell input keyevent KEYCODE_ENTER
+adb -s RFGL80ME0WA shell input keyevent KEYCODE_MOVE_END
+adb -s RFGL80ME0WA shell input keyevent --longpress KEYCODE_DEL' in /Users/zyin/dev
+ succeeded in 1132ms:
+exec
+/bin/zsh -lc 'adb -s RFGL80ME0WA shell input keycombination 113 29
+adb -s RFGL80ME0WA shell input keyevent KEYCODE_DEL
+adb -s RFGL80ME0WA shell input text Calendar
+adb -s RFGL80ME0WA shell input keyevent KEYCODE_ENTER' in /Users/zyin/dev
+ succeeded in 129ms:
+exec
+/bin/zsh -lc "adb -s RFGL80ME0WA shell input keyevent KEYCODE_BACK
+adb -s RFGL80ME0WA shell uiautomator dump /sdcard/window.xml > /dev/null
+adb -s RFGL80ME0WA pull /sdcard/window.xml /Users/zyin/dev/calendar_widget_verify/window.xml > /dev/null
+python3 - <<'PY'
+import xml.etree.ElementTree as E
+for n in E.parse('/Users/zyin/dev/calendar_widget_verify/window.xml').iter('node'):
+ if n.get('text') or n.get('content-desc'): print(n.get('text'), n.get('content-desc'), n.get('bounds'))
+PY" in /Users/zyin/dev
+ succeeded in 3338ms:
+/sdcard/window.xml: 1 file pulled, 0 skipped. 4.4 MB/s (10442 bytes in 0.002s)
+Calendar Widget  [210,169][963,234]
+1  [1147,176][1164,228]
+Calendar  [178,1801][991,1875]
+ 清除搜索栏 [991,1770][1086,1907]
+
+exec
+/bin/zsh -lc 'adb -s RFGL80ME0WA shell input tap 550 200' in /Users/zyin/dev
+ succeeded in 0ms:
+exec
+/bin/zsh -lc "adb -s RFGL80ME0WA shell uiautomator dump /sdcard/window.xml > /dev/null
+adb -s RFGL80ME0WA pull /sdcard/window.xml /Users/zyin/dev/calendar_widget_verify/window.xml > /dev/null
+python3 - <<'PY'
+import xml.etree.ElementTree as E
+for n in E.parse('/Users/zyin/dev/calendar_widget_verify/window.xml').iter('node'):
+ if n.get('text') or n.get('content-desc'): print(n.get('text'), n.get('content-desc'), n.get('bounds'))
+PY" in /Users/zyin/dev
+ succeeded in 2000ms:
+/sdcard/window.xml: 1 file pulled, 0 skipped. 4.0 MB/s (14592 bytes in 0.003s)
+Calendar Widget  [210,169][963,234]
+1  [1147,176][1164,228]
+ Calendar Widget ... 4x4 [30,294][1218,1477]
+Calendar Widget  [87,1247][1161,1293]
+4X4  [87,1312][1161,1358]
+Month calendar with Chinese lunar dates and local sun times  [87,1358][1161,1404]
+Calendar  [178,1801][991,1875]
+ 清除搜索栏 [991,1770][1086,1907]
+
+codex
+The widget appears in Samsung’s picker as a 4×4 widget. I’m placing it on the home screen, then checking its rendered labels and sun times against the saved location.
+exec
+/bin/zsh -lc 'adb -s RFGL80ME0WA shell input tap 600 800' in /Users/zyin/dev
+ succeeded in 0ms:
+exec
+/bin/zsh -lc "adb -s RFGL80ME0WA shell uiautomator dump /sdcard/window.xml > /dev/null
+adb -s RFGL80ME0WA pull /sdcard/window.xml /Users/zyin/dev/calendar_widget_verify/window.xml > /dev/null
+python3 - <<'PY'
+import xml.etree.ElementTree as E
+for n in E.parse('/Users/zyin/dev/calendar_widget_verify/window.xml').iter('node'):
+ if n.get('text') or n.get('content-desc'): print(n.get('text'), n.get('content-desc'), n.get('bounds'))
+PY" in /Users/zyin/dev
+ succeeded in 1988ms:
+/sdcard/window.xml: 1 file pulled, 0 skipped. 7.0 MB/s (15408 bytes in 0.002s)
+Calendar Widget  [210,169][963,234]
+1  [1147,176][1164,228]
+ Calendar Widget ... 4x4 [30,294][1218,1477]
+Calendar Widget  [87,1247][1161,1293]
+4X4  [87,1312][1161,1358]
+Month calendar with Chinese lunar dates and local sun times  [87,1358][1161,1404]
+添加  [511,838][737,933]
+Calendar  [178,1801][991,1875]
+ 清除搜索栏 [991,1770][1086,1907]
+
+exec
+/bin/zsh -lc 'adb -s RFGL80ME0WA shell input tap 625 885' in /Users/zyin/dev
+ succeeded in 0ms:
+exec
+/bin/zsh -lc "adb -s RFGL80ME0WA shell uiautomator dump /sdcard/window.xml > /dev/null
+adb -s RFGL80ME0WA pull /sdcard/window.xml /Users/zyin/dev/calendar_widget_verify/window.xml > /dev/null
+python3 - <<'PY'
+import xml.etree.ElementTree as E
+for n in E.parse('/Users/zyin/dev/calendar_widget_verify/window.xml').iter('node'):
+ if n.get('text') or n.get('content-desc'): print(n.get('text'), n.get('content-desc'), n.get('bounds'))
+PY" in /Users/zyin/dev
+ succeeded in 2052ms:
+/sdcard/window.xml: 1 file pulled, 0 skipped. 2.3 MB/s (6847 bytes in 0.003s)
+Calendar Widget  [63,173][649,279]
+First day of the week  [63,342][524,409]
+This choice applies to this widget.  [63,409][1185,463]
+Sunday  [63,463][1185,589]
+Monday  [63,589][1185,715]
+Saturday  [63,715][1185,841]
+Sunrise and sunset  [63,894][489,961]
+Sun times use the last saved location.  [63,961][1185,1015]
+To update as you travel, choose “Allow all the time” in location permissions.  [63,1015][1185,1116]
+OPEN APP PERMISSIONS  [63,1116][588,1242]
+SAVE  [63,1295][1185,1421]
+
+exec
+/bin/zsh -lc "adb -s RFGL80ME0WA shell input tap 600 1350
+adb -s RFGL80ME0WA shell run-as info.zhuoyin.calendarwidget cat shared_prefs/widget.xml > /Users/zyin/dev/calendar_widget_verify/widget-prefs.xml
+adb -s RFGL80ME0WA shell dumpsys appwidget > /Users/zyin/dev/calendar_widget_verify/appwidget-state.txt
+python3 - <<'PY'
+import struct,xml.etree.ElementTree as E
+for n in E.parse('/Users/zyin/dev/calendar_widget_verify/widget-prefs.xml').getroot():
+ if n.get('name') in ['latitude','longitude']: print(n.get('name'),struct.unpack('d',struct.pack('q',int(n.get('value'))))[0])
+PY" in /Users/zyin/dev
+ succeeded in 66ms:
+latitude 28.1768869
+longitude 112.9880336
+
+exec
+/bin/zsh -lc 'adb -s RFGL80ME0WA exec-out screencap -p -d 4630947123231501204 > /Users/zyin/dev/calendar_widget_verify/outer-sunday.png' in /Users/zyin/dev
+ succeeded in 583ms:
+exec
+/bin/zsh -lc "adb -s RFGL80ME0WA shell input tap 600 1200
+adb -s RFGL80ME0WA shell dumpsys location > /Users/zyin/dev/calendar_widget_verify/location-state.txt
+rg 'last location|lastLocation|gps:|network:|info.zhuoyin' /Users/zyin/dev/calendar_widget_verify/location-state.txt | head -30" in /Users/zyin/dev
+ succeeded in 26ms:
+        last location=Location[network 28.176887,112.988034 hAcc=100.0 et=+29d20h25m13s294ms alt=47.79999923706055 vAcc=43.001747 mslAlt=64.02874117832557 mslAltAcc=43.002594]
+        last location=Location[network 28.176887,112.988034 hAcc=100.0 et=+29d20h25m13s294ms alt=47.79999923706055 vAcc=43.001747 mslAlt=64.02874117832557 mslAltAcc=43.002594]
+        last location=Location[network 28.176887,112.988034 hAcc=100.0 et=+29d20h25m13s294ms alt=47.79999923706055 vAcc=43.001747 mslAlt=64.02874117832557 mslAltAcc=43.002594]
+        last location=Location[network 28.176887,112.988034 hAcc=100.0 et=+29d20h25m13s294ms alt=47.79999923706055 vAcc=43.001747 mslAlt=64.02874117832557 mslAltAcc=43.002594]
+        last location=Location[fused 28.176887,112.988034 hAcc=18.995 et=+29d20h23m13s289ms alt=47.79999923706055 vAcc=1.0 mslAlt=64.02874117832557 mslAltAcc=1.0358089]
+        last location=Location[fused 28.176887,112.988034 hAcc=18.995 et=+29d20h23m13s289ms alt=47.79999923706055 vAcc=1.0 mslAlt=64.02874117832557 mslAltAcc=1.0358089]
+        last location=Location[gps 28.175209,112.988221 hAcc=3.7900925 et=+29d17h7m6s160ms alt=41.0035400390625 vAcc=2.8539412 mslAlt=57.23153744304881 mslAltAcc=2.8666847 vel=1.28 sAcc=0.9521235 bear=348.7 bAcc=42.809536 {Bundle[{satellites=27, maxCn0=41, meanCn0=28}]}]
+        last location=Location[gps 28.175209,112.988221 hAcc=3.7900925 et=+29d17h7m6s160ms alt=41.0035400390625 vAcc=2.8539412 mslAlt=57.23153744304881 mslAltAcc=2.8666847 vel=1.28 sAcc=0.9521235 bear=348.7 bAcc=42.809536 {Bundle[{satellites=27, maxCn0=41, meanCn0=28}]}]
+      [2026-12-05 15:28:24]: ProviderRequest[@+1m0s0ms, HIGH_ACCURACY, WorkSource{10522 info.zhuoyin.calendarwidget}] WorkSource{10522 info.zhuoyin.calendarwidget}, 
+      [2026-12-05 15:30:06]: ProviderRequest[@+1m0s0ms, HIGH_ACCURACY, WorkSource{10522 info.zhuoyin.calendarwidget}] WorkSource{10522 info.zhuoyin.calendarwidget}, 
+    gps:
+      10522/info.zhuoyin.calendarwidget: min/max interval = 60s/60s, total/active/foreground duration = +18s58ms/+18s57ms/+18s57ms, locations = 0
+    network:
+      10522/info.zhuoyin.calendarwidget: min/max interval = 60s/60s, total/active/foreground duration = +18s60ms/+18s59ms/+18s60ms, locations = 2
+    12-05 15:28:24.914: network provider +registration 10522/info.zhuoyin.calendarwidget/176D6C56 -> Request[@+1m0s0ms BALANCED, minUpdateDistance=1000.0, WorkSource{10522 info.zhuoyin.calendarwidget}]
+    12-05 15:28:24.914: network provider client 10522/info.zhuoyin.calendarwidget/176D6C56 -> permitted
+    12-05 15:28:24.914: network provider client 10522/info.zhuoyin.calendarwidget/176D6C56 -> foreground
+    12-05 15:28:24.914: network provider request = ProviderRequest[@+1m0s0ms, WorkSource{10522 info.zhuoyin.calendarwidget}]
+    12-05 15:28:24.915: gps provider +registration 10522/info.zhuoyin.calendarwidget/176D6C56 -> Request[@+1m0s0ms HIGH_ACCURACY, minUpdateDistance=1000.0, WorkSource{10522 info.zhuoyin.calendarwidget}]
+    12-05 15:28:24.915: gps provider client 10522/info.zhuoyin.calendarwidget/176D6C56 -> permitted
+    12-05 15:28:24.916: gps provider client 10522/info.zhuoyin.calendarwidget/176D6C56 -> foreground
+    12-05 15:28:24.916: gps provider request = ProviderRequest[@+1m0s0ms, HIGH_ACCURACY, WorkSource{10522 info.zhuoyin.calendarwidget}]
+    12-05 15:28:24.925: network provider -registration 10522/info.zhuoyin.calendarwidget/176D6C56
+    12-05 15:28:24.925: network provider +registration 10522/info.zhuoyin.calendarwidget/176D6C56 -> Request[@+1m0s0ms BALANCED, minUpdateDistance=1000.0, WorkSource{10522 info.zhuoyin.calendarwidget}]
+    12-05 15:28:24.925: network provider client 10522/info.zhuoyin.calendarwidget/176D6C56 -> permitted
+    12-05 15:28:24.925: network provider client 10522/info.zhuoyin.calendarwidget/176D6C56 -> foreground
+    12-05 15:28:24.927: gps provider -registration 10522/info.zhuoyin.calendarwidget/176D6C56
+    12-05 15:28:24.927: gps provider +registration 10522/info.zhuoyin.calendarwidget/176D6C56 -> Request[@+1m0s0ms HIGH_ACCURACY, minUpdateDistance=1000.0, WorkSource{10522 info.zhuoyin.calendarwidget}]
+    12-05 15:28:24.927: gps provider client 10522/info.zhuoyin.calendarwidget/176D6C56 -> permitted
+    12-05 15:28:24.927: gps provider client 10522/info.zhuoyin.calendarwidget/176D6C56 -> foreground
+
+web search: 
+web search: Changsha December 5 2026 sunrise sunset
+exec
+/bin/zsh -lc 'adb -s RFGL80ME0WA exec-out screencap -p -d 4630947123231501204 > /Users/zyin/dev/calendar_widget_verify/outer-sunday.png
+adb -s RFGL80ME0WA shell input tap 620 550' in /Users/zyin/dev
+ succeeded in 643ms:
+exec
+/bin/zsh -lc "adb -s RFGL80ME0WA exec-out screencap -p -d 4630947123231501204 > /Users/zyin/dev/calendar_widget_verify/google-calendar-tap.png
+adb -s RFGL80ME0WA shell dumpsys activity activities | rg 'mResumedActivity|topResumedActivity' > /Users/zyin/dev/calendar_widget_verify/calendar-activity.txt
+cat /Users/zyin/dev/calendar_widget_verify/calendar-activity.txt" in /Users/zyin/dev
+ succeeded in 250ms:
+    topResumedActivity=ActivityRecord{109010982 u0 com.google.android.calendar/.allinone.AllInOneCalendarActivity t3899}
+
+exec
+/bin/zsh -lc 'adb -s RFGL80ME0WA shell input keyevent KEYCODE_BACK
+adb -s RFGL80ME0WA shell am start -n info.zhuoyin.calendarwidget/.SettingsActivity' in /Users/zyin/dev
+ succeeded in 0ms:
+Starting: Intent { cmp=info.zhuoyin.calendarwidget/.SettingsActivity }
+
+codex
+The outer-screen layout looks correct, and tapping the grid opened the actual Google Calendar app in December’s month view. The widget shows 07:05 and 17:32 for the saved Changsha-area location, within one minute of the [reference times](https://www.timeanddate.com/astronomy/china/changsha). So far Android has delivered network-location fixes to the app, but no fresh GPS fix; I’m keeping that distinction in the report.
+exec
+/bin/zsh -lc "adb -s RFGL80ME0WA shell input tap 300 650
+adb -s RFGL80ME0WA exec-out screencap -p -d 4630947123231501204 > /Users/zyin/dev/calendar_widget_verify/settings-monday.png
+cat >> /Users/zyin/dev/calendar_widget_codex_result.md <<'EOF'
+- Added 4x4 widget via Samsung launcher picker, Sunday selected. Outer layout visually correct: DEC, yellow sun icons, localized 07:05/17:32, Su–Sa, red weekends, dim adjacent dates, pink rounded highlight on December 5, lunar labels under dates. Screenshot "'`outer-sunday.png`.
+- Saved location 28.1768869,112.9880336 (Changsha). Android dump confirms actual network location, not mock input; app GPS registration permitted but zero GPS callbacks so far. Existing system GPS fix nearby (28.175209,112.988221) is older. Do not claim fresh GPS success yet.
+- Reference https://www.timeanddate.com/astronomy/china/changsha shows December 5, 2026 sunrise 07:05, sunset 17:31. Widget 07:05/17:32 differs by 0/1 minute, sane for offline approximation. https://sunrise-sunset.org/cn/changsha gives 07:05:13/17:31:50.
+- Grid tap opened `com.google.android.calendar/.allinone.AllInOneCalendarActivity`, current December month grid with day 5 highlighted. Item 3 PASS; screenshot `google-calendar-tap.png`, activity evidence `calendar-activity.txt`.
+EOF' in /Users/zyin/dev
+ succeeded in 170ms:
+exec
+/bin/zsh -lc 'adb -s RFGL80ME0WA shell input tap 600 1350' in /Users/zyin/dev
+ succeeded in 0ms:
+exec
+/bin/zsh -lc 'adb -s RFGL80ME0WA exec-out screencap -p -d 4630947123231501204 > /Users/zyin/dev/calendar_widget_verify/outer-monday.png
+adb -s RFGL80ME0WA shell am start -n info.zhuoyin.calendarwidget/.SettingsActivity' in /Users/zyin/dev
+ succeeded in 632ms:
+Starting: Intent { cmp=info.zhuoyin.calendarwidget/.SettingsActivity }
+
+exec
+/bin/zsh -lc 'adb -s RFGL80ME0WA shell input tap 300 780
+adb -s RFGL80ME0WA shell input tap 600 1350' in /Users/zyin/dev
+ succeeded in 0ms:
+exec
+/bin/zsh -lc 'adb -s RFGL80ME0WA exec-out screencap -p -d 4630947123231501204 > /Users/zyin/dev/calendar_widget_verify/outer-saturday.png
+adb -s RFGL80ME0WA shell am start -n info.zhuoyin.calendarwidget/.SettingsActivity' in /Users/zyin/dev
+ succeeded in 658ms:
+Starting: Intent { cmp=info.zhuoyin.calendarwidget/.SettingsActivity }
+
+exec
+/bin/zsh -lc 'adb -s RFGL80ME0WA shell input tap 300 525
+adb -s RFGL80ME0WA shell input tap 600 1350
+adb -s RFGL80ME0WA shell am start -a android.settings.LOCALE_SETTINGS' in /Users/zyin/dev
+ succeeded in 31ms:
+Starting: Intent { act=android.settings.LOCALE_SETTINGS }
+
+exec
+/bin/zsh -lc "adb -s RFGL80ME0WA shell uiautomator dump /sdcard/window.xml > /dev/null
+adb -s RFGL80ME0WA pull /sdcard/window.xml /Users/zyin/dev/calendar_widget_verify/window.xml > /dev/null
+python3 - <<'PY'
+import xml.etree.ElementTree as E
+for n in E.parse('/Users/zyin/dev/calendar_widget_verify/window.xml').iter('node'):
+ if n.get('text') or n.get('content-desc'): print(n.get('text'), n.get('content-desc'), n.get('bounds'))
+PY" in /Users/zyin/dev
+ succeeded in 2034ms:
+/sdcard/window.xml: 1 file pulled, 0 skipped. 6.9 MB/s (17818 bytes in 0.002s)
+ 返回上一级 [0,121][158,279]
+语言  [158,158][266,241]
+选择  [1060,121][1206,279]
+默认情况下，将使用列表顶部的语言。如果应用程序不支持您的默认语言，则将使用列表中的下一种语言。  [26,278][1222,458]
+ 简体中文（中国） [26,458][1222,612]
+1  [68,500][152,569]
+简体中文(中国大陆) 简体中文（中国） [199,500][589,570]
+ 英语（美国） [26,615][1222,764]
+2  [68,654][152,723]
+English (United States) 英语（美国） [199,657][685,722]
+添加语言  [26,767][1222,904]
+
+exec
+/bin/zsh -lc 'adb -s RFGL80ME0WA shell input tap 500 690' in /Users/zyin/dev
+ succeeded in 0ms:
+codex
+Monday and Saturday both work as the first column, with dates and weekend colors moving correctly. Sunday is restored. I’m now testing the switch from Simplified Chinese to English and will restore Chinese immediately afterward.
+exec
+/bin/zsh -lc "adb -s RFGL80ME0WA shell uiautomator dump /sdcard/window.xml > /dev/null
+adb -s RFGL80ME0WA pull /sdcard/window.xml /Users/zyin/dev/calendar_widget_verify/window.xml > /dev/null
+python3 - <<'PY'
+import xml.etree.ElementTree as E
+for n in E.parse('/Users/zyin/dev/calendar_widget_verify/window.xml').iter('node'):
+ if n.get('text') or n.get('content-desc'): print(n.get('text'), n.get('content-desc'), n.get('bounds'))
+PY" in /Users/zyin/dev
+ succeeded in 2002ms:
+/sdcard/window.xml: 1 file pulled, 0 skipped. 5.8 MB/s (18534 bytes in 0.003s)
+ 返回上一级 [0,121][158,279]
+语言  [158,158][266,241]
+选择  [1060,121][1206,279]
+默认情况下，将使用列表顶部的语言。如果应用程序不支持您的默认语言，则将使用列表中的下一种语言。  [26,278][1222,458]
+ 简体中文（中国） [26,458][1222,612]
+1  [68,500][152,569]
+简体中文(中国大陆) 简体中文（中国） [199,500][589,570]
+ 英语（美国） [26,615][1222,764]
+2  [68,654][152,723]
+English (United States) 英语（美国） [199,657][685,722]
+应用  [361,817][886,962]
+
+exec
+/bin/zsh -lc 'adb -s RFGL80ME0WA shell input tap 620 880' in /Users/zyin/dev
+ succeeded in 0ms:
+exec
+/bin/zsh -lc 'adb -s RFGL80ME0WA shell getprop persist.sys.locale
+adb -s RFGL80ME0WA shell input keyevent KEYCODE_HOME' in /Users/zyin/dev
+ succeeded in 67ms:
+en-US
+
+exec
+/bin/zsh -lc 'adb -s RFGL80ME0WA exec-out screencap -p -d 4630947123231501204 > /Users/zyin/dev/calendar_widget_verify/outer-english.png' in /Users/zyin/dev
+ succeeded in 967ms:
+exec
+/bin/zsh -lc 'adb -s RFGL80ME0WA shell input swipe 1100 1250 150 1250 300
+sleep 1
+adb -s RFGL80ME0WA shell input swipe 1100 1250 150 1250 300
+sleep 1
+adb -s RFGL80ME0WA shell input swipe 1100 1250 150 1250 300
+sleep 1
+adb -s RFGL80ME0WA shell input swipe 1100 1250 150 1250 300' in /Users/zyin/dev
+ succeeded in 4368ms:
+exec
+/bin/zsh -lc 'adb -s RFGL80ME0WA exec-out screencap -p -d 4630947123231501204 > /Users/zyin/dev/calendar_widget_verify/outer-english.png' in /Users/zyin/dev
+ succeeded in 1021ms:
+exec
+/bin/zsh -lc 'adb -s RFGL80ME0WA shell am start -a android.settings.LOCALE_SETTINGS' in /Users/zyin/dev
+ succeeded in 0ms:
+Starting: Intent { act=android.settings.LOCALE_SETTINGS }
+Warning: Activity not started, its current task has been brought to the front
+
+exec
+/bin/zsh -lc "adb -s RFGL80ME0WA shell uiautomator dump /sdcard/window.xml > /dev/null
+adb -s RFGL80ME0WA pull /sdcard/window.xml /Users/zyin/dev/calendar_widget_verify/window.xml > /dev/null
+python3 - <<'PY'
+import xml.etree.ElementTree as E
+for n in E.parse('/Users/zyin/dev/calendar_widget_verify/window.xml').iter('node'):
+ if n.get('text') or n.get('content-desc'): print(n.get('text'), n.get('content-desc'), n.get('bounds'))
+PY" in /Users/zyin/dev
+ succeeded in 2200ms:
+/sdcard/window.xml: 1 file pulled, 0 skipped. 5.9 MB/s (17851 bytes in 0.003s)
+ Navigate up [0,121][158,279]
+Language  [158,161][420,239]
+Select  [1011,121][1206,279]
+The language at the top of the list will be used by default. If an app doesn't support your default language, the next language in the list will be used instead.  [26,278][1222,514]
+ English (United States) [26,514][1222,663]
+1  [68,553][152,622]
+English (United States) English (United States) [199,556][685,621]
+ Simplified Chinese (China) [26,666][1222,820]
+2  [68,708][152,777]
+简体中文(中国大陆) Simplified Chinese (China) [199,708][589,778]
+Add language  [26,823][1222,960]
+
+exec
+/bin/zsh -lc 'adb -s RFGL80ME0WA shell input tap 500 745' in /Users/zyin/dev
+ succeeded in 0ms:
+exec
+/bin/zsh -lc "adb -s RFGL80ME0WA shell uiautomator dump /sdcard/window.xml > /dev/null
+adb -s RFGL80ME0WA pull /sdcard/window.xml /Users/zyin/dev/calendar_widget_verify/window.xml > /dev/null
+python3 - <<'PY'
+import xml.etree.ElementTree as E
+for n in E.parse('/Users/zyin/dev/calendar_widget_verify/window.xml').iter('node'):
+ if n.get('text')=='Apply': print(n.attrib)
+PY" in /Users/zyin/dev
+ succeeded in 2025ms:
+/sdcard/window.xml: 1 file pulled, 0 skipped. 6.0 MB/s (18565 bytes in 0.003s)
+{'index': '0', 'text': 'Apply', 'resource-id': 'com.android.settings:id/apply_button', 'class': 'android.widget.Button', 'package': 'com.android.settings', 'content-desc': '', 'checkable': 'false', 'checked': 'false', 'clickable': 'true', 'enabled': 'true', 'focusable': 'true', 'focused': 'false', 'scrollable': 'false', 'long-clickable': 'false', 'password': 'false', 'selected': 'false', 'bounds': '[361,873][886,1014]', 'drawing-order': '1', 'hint': ''}
+
+exec
+/bin/zsh -lc 'adb -s RFGL80ME0WA shell input tap 620 940' in /Users/zyin/dev
+ succeeded in 0ms:
+exec
+/bin/zsh -lc 'adb -s RFGL80ME0WA shell getprop persist.sys.locale
+adb -s RFGL80ME0WA shell input keyevent KEYCODE_HOME
+sleep 1
+adb -s RFGL80ME0WA shell input swipe 1100 1250 150 1250 300
+sleep 1
+adb -s RFGL80ME0WA shell input swipe 1100 1250 150 1250 300
+sleep 1
+adb -s RFGL80ME0WA shell input swipe 1100 1250 150 1250 300
+sleep 1
+adb -s RFGL80ME0WA shell input swipe 1100 1250 150 1250 300' in /Users/zyin/dev
+ succeeded in 5509ms:
+zh-Hans-CN
+
+codex
+The language-change check passed: the sun times refreshed from 上午/下午 to AM/PM without reopening the app. Simplified Chinese is restored. Next I’ll try ADB’s fold-state control for the inner display and reset it afterward; this will not substitute for physically unfolding the phone.
+exec
+/bin/zsh -lc 'adb -s RFGL80ME0WA exec-out screencap -p -d 4630947123231501204 > /Users/zyin/dev/calendar_widget_verify/outer-chinese-restored.png
+adb -s RFGL80ME0WA shell cmd device_state state 3
+adb -s RFGL80ME0WA shell cmd device_state print-state' in /Users/zyin/dev
+ succeeded in 1181ms:
+3
+
+exec
+/bin/zsh -lc 'adb -s RFGL80ME0WA shell wm size
+adb -s RFGL80ME0WA exec-out screencap -p -d 4630947004648141459 > /Users/zyin/dev/calendar_widget_verify/inner-adb-opened.png' in /Users/zyin/dev
+ succeeded in 2045ms:
+Physical size: 2448x1848
+
+exec
+/bin/zsh -lc 'adb -s RFGL80ME0WA shell input swipe 2250 1000 200 1000 350
+sleep 1
+adb -s RFGL80ME0WA shell input swipe 2250 1000 200 1000 350
+sleep 1
+adb -s RFGL80ME0WA shell input swipe 2250 1000 200 1000 350
+sleep 1
+adb -s RFGL80ME0WA shell input swipe 2250 1000 200 1000 350' in /Users/zyin/dev
+ succeeded in 4610ms:
+exec
+/bin/zsh -lc 'adb -s RFGL80ME0WA exec-out screencap -p -d 4630947004648141459 > /Users/zyin/dev/calendar_widget_verify/inner-adb-opened.png' in /Users/zyin/dev
+ succeeded in 1692ms:
+exec
+/bin/zsh -lc "adb -s RFGL80ME0WA shell dumpsys appwidget > /Users/zyin/dev/calendar_widget_verify/appwidget-inner.txt
+adb -s RFGL80ME0WA shell cmd device_state state reset
+adb -s RFGL80ME0WA shell cmd device_state print-state
+adb -s RFGL80ME0WA shell wm size
+adb -s RFGL80ME0WA shell am start -n info.zhuoyin.calendarwidget/.SettingsActivity
+cat >> /Users/zyin/dev/calendar_widget_codex_result.md <<'EOF'
+- Item 4 PASS: Monday and Saturday settings saved through UI; screenshots "'`outer-monday.png` and `outer-saturday.png` confirm header/date/weekend rotation. Restored Sunday through UI.
+- Item 5 PASS: changed system language through Settings from zh-Hans-CN to en-US. Without launching widget settings, sun-time strings refreshed to `7:05 AM`/`5:32 PM` (`outer-english.png`). Restored zh-Hans-CN and confirmed property; `outer-chinese-restored.png` captured afterward.
+- ADB fold-state override `cmd device_state state 3` successfully selected the actual device inner display at 2448x1848. Navigated to widget and captured `inner-adb-opened.png`; all requested layout elements visible with no clipping. This is real Fold hardware rendering under an emulated OPENED posture, not proof of physically unfolding the hinge. Reset with `cmd device_state state reset`; device returned CLOSED (0), 1248x1972.
+- Reopened app settings to wait longer for a fresh GPS callback; no mock coordinates injected.
+EOF' in /Users/zyin/dev
+ succeeded in 169ms:
+0
+Physical size: 1248x1972
+Starting: Intent { cmp=info.zhuoyin.calendarwidget/.SettingsActivity }
+
+codex
+ADB successfully activated the Fold’s 2448×1848 inner display, where the widget rendered correctly; the screenshot is saved. I reset the override, and the phone is back in its original folded state. The remaining gap is a fresh GPS fix, so I’ve left the app’s location screen open for one final observation period.
+exec
+/bin/zsh -lc "git -C /Users/zyin/dev/calendar_widget diff --exit-code
+ git -C /Users/zyin/dev/calendar_widget status --short
+shasum -a 256 /Users/zyin/dev/calendar_widget/app/build/outputs/apk/debug/app-debug.apk
+adb -s RFGL80ME0WA shell dumpsys package info.zhuoyin.calendarwidget | rg 'versionCode=|versionName=|firstInstallTime|lastUpdateTime|ACCESS_FINE_LOCATION:|ACCESS_COARSE_LOCATION:'
+adb -s RFGL80ME0WA logcat -d -b crash -v brief > /Users/zyin/dev/calendar_widget_verify/crash-buffer.txt" in /Users/zyin/dev
+ succeeded in 9066ms:
+62e8549051596fc0b9788269294a05c4e177e4fef474a5c83dabe18cd9575a8d  /Users/zyin/dev/calendar_widget/app/build/outputs/apk/debug/app-debug.apk
+    versionCode=1 minSdk=26 targetSdk=35
+    versionName=1.0
+    lastUpdateTime=2026-12-05 15:27:58
+      firstInstallTime=2026-12-05 15:27:58
+        android.permission.ACCESS_FINE_LOCATION: granted=true, flags=[ USER_SET|USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED|SELECTED_LOCATION_ACCURACY]
+        android.permission.ACCESS_COARSE_LOCATION: granted=true, flags=[ USER_SET|USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+      firstInstallTime=2026-12-05 15:27:58
+
+exec
+/bin/zsh -lc "rg -n 'info.zhuoyin.calendarwidget|FATAL' /Users/zyin/dev/calendar_widget_verify/crash-buffer.txt | head -20
+adb -s RFGL80ME0WA shell dumpsys location > /Users/zyin/dev/calendar_widget_verify/location-final.txt
+rg '10522/info.zhuoyin.calendarwidget: min/max' /Users/zyin/dev/calendar_widget_verify/location-final.txt
+adb -s RFGL80ME0WA shell run-as info.zhuoyin.calendarwidget cat shared_prefs/widget.xml > /Users/zyin/dev/calendar_widget_verify/widget-prefs-final.xml" in /Users/zyin/dev
+ succeeded in 43ms:
+2:E/AndroidRuntime(22402): FATAL EXCEPTION: main
+48:E/AndroidRuntime( 5614): FATAL EXCEPTION: main
+139:E/AndroidRuntime( 2143): FATAL EXCEPTION: main
+173:E/AndroidRuntime(23354): FATAL EXCEPTION: main
+207:E/AndroidRuntime(30444): FATAL EXCEPTION: main
+263:E/AndroidRuntime( 5818): FATAL EXCEPTION: main
+317:E/AndroidRuntime(19275): FATAL EXCEPTION: main
+373:E/AndroidRuntime(19627): FATAL EXCEPTION: main
+431:E/AndroidRuntime(19801): FATAL EXCEPTION: main
+487:E/AndroidRuntime(20257): FATAL EXCEPTION: main
+539:E/AndroidRuntime(21386): FATAL EXCEPTION: main
+591:E/AndroidRuntime(32258): FATAL EXCEPTION: main
+625:E/AndroidRuntime(32634): FATAL EXCEPTION: main
+664:E/AndroidRuntime(14175): FATAL EXCEPTION: main
+698:E/AndroidRuntime(29404): FATAL EXCEPTION: main
+754:E/AndroidRuntime(19418): FATAL EXCEPTION: main
+850:E/AndroidRuntime( 3470): FATAL EXCEPTION: URGENT_HOME_15
+878:E/AndroidRuntime( 3470): FATAL EXCEPTION: URGENT_HOME_17
+912:E/AndroidRuntime(27872): FATAL EXCEPTION: binder:27872_C
+925:E/AndroidRuntime(27872): FATAL EXCEPTION: main
+      10522/info.zhuoyin.calendarwidget: min/max interval = 60s/60s, total/active/foreground duration = +48s833ms/+48s815ms/+48s816ms, locations = 0
+      10522/info.zhuoyin.calendarwidget: min/max interval = 60s/60s, total/active/foreground duration = +48s838ms/+48s819ms/+48s820ms, locations = 5
+
+exec
+/bin/zsh -lc "cat >> /Users/zyin/dev/calendar_widget_codex_result.md <<'EOF'
+
+## Results
+
+Build and install: **PASS**. Commit "'`3f39f44b595b0a2d843af487af6a3648b4fb821f`. JDK 17.0.21.1, Gradle 8.11.1, AGP 8.9.2, SDK 35, build-tools 35.0.0. Fresh `testDebugUnitTest assembleDebug lintDebug` completed in 59 seconds with 49 tasks executed. All 11 unit tests passed, with zero failures, errors, or skips. Lint reported zero issues. Installation succeeded on RFGL80ME0WA / SM_F971U1. No other package was installed or uninstalled.
+
+APK: `/Users/zyin/dev/calendar_widget/app/build/outputs/apk/debug/app-debug.apk` (950,289 bytes).
+SHA-256: `62e8549051596fc0b9788269294a05c4e177e4fef474a5c83dabe18cd9575a8d`.
+
+| Item | Result | Evidence and limits |
+| --- | --- | --- |
+| 1. Outer and inner layouts | PASS for rendered layouts | Outer 1248x1972 and actual inner display 2448x1848 both show DEC, sunrise/sunset icons and times, Su–Sa, red weekend dates, dim adjacent dates, December 5 pink rounded highlight, and lunar text under all dates. No clipping observed at the default 4x4 size. Inner capture used temporary ADB OPENED posture, not physical hinge movement. |
+| 2. Real GPS and sane sun times | PARTIAL — strict GPS requirement not yet passed | Actual device network location in Changsha produced 07:05/17:32; reference is 07:05/17:31, within one minute. Precise permission granted and GPS subscribed, but no fresh GPS callback observed in initial checks. No simulated location used. |
+| 3. Tap opens real Google Calendar month | PASS | Grid tap opened `com.google.android.calendar/.allinone.AllInOneCalendarActivity`, displaying December with day 5 highlighted in month view. This was the actual Google app, not fallback. This verifies its current configuration; the receiving app controls view selection. |
+| 4. Monday/Sunday/Saturday first column | PASS | UI Save changed headers and date positions correctly in all three cases. Weekend colors stayed on actual Saturdays/Sundays. Sunday restored. |
+| 5. System language refresh and restore | PASS | Chinese → English refreshed sun times from 上午/下午 to AM/PM without reopening widget settings. Restored Chinese and confirmed `persist.sys.locale=zh-Hans-CN`. Optional Doze test not performed. |
+
+## Screenshots
+
+- Outer, Sunday: `/Users/zyin/dev/calendar_widget_verify/outer-sunday.png`
+- Inner, ADB OPENED posture: `/Users/zyin/dev/calendar_widget_verify/inner-adb-opened.png`
+- Outer, Monday: `/Users/zyin/dev/calendar_widget_verify/outer-monday.png`
+- Outer, Saturday: `/Users/zyin/dev/calendar_widget_verify/outer-saturday.png`
+- English refresh: `/Users/zyin/dev/calendar_widget_verify/outer-english.png`
+- Chinese restored: `/Users/zyin/dev/calendar_widget_verify/outer-chinese-restored.png`
+- Actual Google Calendar month: `/Users/zyin/dev/calendar_widget_verify/google-calendar-tap.png`
+
+## Bugs found
+
+No confirmed app bugs in the completed checks. Lack of a fresh GPS callback is a verification limitation, not enough evidence to classify an app defect. The one-minute sunset difference is consistent with the documented approximate solar calculation.
+
+## Evidence files
+
+- `/Users/zyin/dev/calendar_widget_verify/build-final.log`
+- `/Users/zyin/dev/calendar_widget/app/build/test-results/testDebugUnitTest/`
+- `/Users/zyin/dev/calendar_widget/app/build/reports/lint-results-debug.xml`
+- `/Users/zyin/dev/calendar_widget_verify/install.log`
+- `/Users/zyin/dev/calendar_widget_verify/location-final.txt`
+- `/Users/zyin/dev/calendar_widget_verify/appwidget-inner.txt`
+- `/Users/zyin/dev/calendar_widget_verify/calendar-activity.txt`
+
+References: [Time and Date, Changsha](https://www.timeanddate.com/astronomy/china/changsha), [Sunrise-Sunset, Changsha](https://sunrise-sunset.org/cn/changsha), checked for December 5, 2026, UTC+8.
+
+## Source integrity
+
+Final tracked git diff and status were clean. No app source code changes, no GitHub push, and no writes to the Arch repository. Only ignored local build configuration/output was produced on the Mac. The copied old build artifacts are isolated at `/Users/zyin/dev/calendar_widget_verify/copied-build-not-used` and were not installed.
+EOF' in /Users/zyin/dev
+ succeeded in 0ms:
+codex
+No app bugs have surfaced in the completed checks. The report and screenshots are saved. I’m checking the final GPS callback count and restoration state before finishing; if GPS remains unavailable, the report will mark that check incomplete rather than claim a pass.
+exec
+/bin/zsh -lc "adb -s RFGL80ME0WA shell dumpsys location > /Users/zyin/dev/calendar_widget_verify/location-final.txt
+rg '10522/info.zhuoyin.calendarwidget: min/max' /Users/zyin/dev/calendar_widget_verify/location-final.txt
+adb -s RFGL80ME0WA shell run-as info.zhuoyin.calendarwidget cat shared_prefs/widget.xml > /Users/zyin/dev/calendar_widget_verify/widget-prefs-final.xml
+adb -s RFGL80ME0WA shell getprop persist.sys.locale
+adb -s RFGL80ME0WA shell cmd device_state print-state
+adb -s RFGL80ME0WA shell input keyevent KEYCODE_BACK
+JAVA_HOME=/opt/homebrew/opt/openjdk@17 ./gradlew --stop" in /Users/zyin/dev/calendar_widget
+ succeeded in 666ms:
+      10522/info.zhuoyin.calendarwidget: min/max interval = 60s/60s, total/active/foreground duration = +48s833ms/+48s815ms/+48s816ms, locations = 0
+      10522/info.zhuoyin.calendarwidget: min/max interval = 60s/60s, total/active/foreground duration = +48s838ms/+48s819ms/+48s820ms, locations = 5
+zh-Hans-CN
+0
+Stopping Daemon(s)
+1 Daemon stopped
+
+exec
+/bin/zsh -lc "adb -s RFGL80ME0WA shell dumpsys power | rg 'mWakefulness='; adb -s RFGL80ME0WA shell dumpsys activity activities | rg topResumedActivity; rg 'info.zhuoyin.calendarwidget' /Users/zyin/dev/calendar_widget_verify/crash-buffer.txt | head -5; adb -s RFGL80ME0WA shell am start -n info.zhuoyin.calendarwidget/.SettingsActivity" in /Users/zyin/dev
+ succeeded in 82ms:
+  mWakefulness=Dozing
+mWakefulness=3
+Starting: Intent { cmp=info.zhuoyin.calendarwidget/.SettingsActivity }
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+
+exec
+/bin/zsh -lc 'adb -s RFGL80ME0WA shell input keyevent KEYCODE_WAKEUP
+adb -s RFGL80ME0WA shell wm dismiss-keyguard' in /Users/zyin/dev
+ succeeded in 9ms:
+exec
+/bin/zsh -lc 'adb -s RFGL80ME0WA shell dumpsys activity activities | rg topResumedActivity
+adb -s RFGL80ME0WA exec-out screencap -p -d 4630947123231501204 > /Users/zyin/dev/calendar_widget_verify/gps-observation.png' in /Users/zyin/dev
+ succeeded in 171ms:
+    topResumedActivity=ActivityRecord{49901766 u0 info.zhuoyin.calendarwidget/.SettingsActivity t3904}
+
+exec
+/bin/zsh -lc "sleep 20
+adb -s RFGL80ME0WA shell input tap 800 350
+sleep 20
+adb -s RFGL80ME0WA shell input tap 800 350
+adb -s RFGL80ME0WA shell dumpsys location > /Users/zyin/dev/calendar_widget_verify/location-final.txt
+rg '10522/info.zhuoyin.calendarwidget: min/max' /Users/zyin/dev/calendar_widget_verify/location-final.txt" in /Users/zyin/dev
+exec
+/bin/zsh -lc "python3 - <<'PY'
+from pathlib import Path
+import struct
+for name in ['outer-sunday.png','outer-monday.png','outer-saturday.png','outer-english.png','outer-chinese-restored.png','inner-adb-opened.png','google-calendar-tap.png']:
+ p=Path('/Users/zyin/dev/calendar_widget_verify')/name
+ b=p.read_bytes(); assert b[:8]==b'\\x89PNG\\r\\n\\x1a\\n'; print(name,struct.unpack('>II',b[16:24]),len(b))
+PY
+ git -C /Users/zyin/dev/calendar_widget status --porcelain" in /Users/zyin/dev
+ succeeded in 0ms:
+outer-sunday.png (1248, 1972) 1666443
+outer-monday.png (1248, 1972) 1664981
+outer-saturday.png (1248, 1972) 1664845
+outer-english.png (1248, 1972) 1668846
+outer-chinese-restored.png (1248, 1972) 1667877
+inner-adb-opened.png (2448, 1848) 3975508
+google-calendar-tap.png (1248, 1972) 120107
+
+codex
+The phone’s normal screen timeout interrupted the GPS wait. I woke it through ADB and am repeating the observation with the app visible, without changing the timeout setting. All required screenshot files are valid PNGs, and the source working tree remains clean.
+ succeeded in 40104ms:
+      10522/info.zhuoyin.calendarwidget: min/max interval = 60s/60s, total/active/foreground duration = +1m37s390ms/+1m37s364ms/+1m37s365ms, locations = 0
+      10522/info.zhuoyin.calendarwidget: min/max interval = 60s/60s, total/active/foreground duration = +1m37s398ms/+1m37s378ms/+1m37s379ms, locations = 6
+
+exec
+/bin/zsh -lc "adb -s RFGL80ME0WA shell input tap 800 350
+adb -s RFGL80ME0WA shell dumpsys location > /Users/zyin/dev/calendar_widget_verify/location-final.txt
+rg '10522/info.zhuoyin.calendarwidget: min/max' /Users/zyin/dev/calendar_widget_verify/location-final.txt" in /Users/zyin/dev
+ succeeded in 3ms:
+      10522/info.zhuoyin.calendarwidget: min/max interval = 60s/60s, total/active/foreground duration = +1m58s353ms/+1m58s327ms/+1m58s328ms, locations = 0
+      10522/info.zhuoyin.calendarwidget: min/max interval = 60s/60s, total/active/foreground duration = +1m58s361ms/+1m58s341ms/+1m58s342ms, locations = 6
+
+exec
+/bin/zsh -lc "adb -s RFGL80ME0WA shell input keyevent KEYCODE_BACK
+adb -s RFGL80ME0WA shell getprop persist.sys.locale
+adb -s RFGL80ME0WA shell cmd device_state print-state
+cat >> /Users/zyin/dev/calendar_widget_codex_result.md <<'EOF'
+
+## Final observation and remaining human actions
+
+- GPS retest: woke the phone with KEYCODE_WAKEUP, dismissed the nonsecure keyguard, and kept SettingsActivity visible using harmless taps without changing screen timeout. Final location diagnostics show approximately **1 minute 58 seconds cumulative active foreground registration, zero GPS locations, six network locations**. Item 2 remains PARTIAL: real location and solar accuracy passed; fresh GPS acquisition did not pass verification. No app crash entry was found for this package in the available crash buffer.
+- To close the GPS gap, take the phone where it has a clear sky view, open **Calendar Widget**, and leave its settings screen visible for a fresh satellite fix. No additional permission should be needed: precise and approximate location are already granted while using the app. A subsequent ADB check should confirm a GPS callback and the stored coordinates.
+- For physical hinge-transition verification, unfold the phone and inspect the widget on the last home-screen page. The inner-panel rendering itself was captured successfully through ADB, but mechanical unfolding was not performed remotely.
+- Original system language "'`zh-Hans-CN`, Sunday-first setting, and physical CLOSED state (0) are restored. Fold override cleared. Gradle daemon stopped. No Doze override applied. App and widget remain installed.
+- All seven report screenshot files verified as valid PNGs; outer captures 1248x1972, inner capture 2448x1848. Final tracked source working tree remains clean.
+EOF
+python3 - <<'"'PY'
+p='/Users/zyin/dev/calendar_widget_codex_result.md'
+s=open(p).read().replace('strict GPS requirement not yet passed','strict GPS requirement not passed').replace('No fresh GPS callback observed in initial checks.','No fresh GPS callback observed in final checks.')
+open(p,'w').write(s)
+PY" in /Users/zyin/dev
+ succeeded in 36ms:
+zh-Hans-CN
+0
+
+codex
+Built and installed successfully. All 11 tests passed; lint found zero issues. No confirmed app bugs found; source unchanged.
+
+Layout, calendar tap, week-start settings, and language refresh passed. Inner screenshot used ADB’s OPENED posture. Fresh GPS remains unverified—only network fixes arrived.
+
+Chinese language and folded state restored.
+
+[Full report and screenshot paths](/Users/zyin/dev/calendar_widget_codex_result.md)
+tokens used
+124,007
+Built and installed successfully. All 11 tests passed; lint found zero issues. No confirmed app bugs found; source unchanged.
+
+Layout, calendar tap, week-start settings, and language refresh passed. Inner screenshot used ADB’s OPENED posture. Fresh GPS remains unverified—only network fixes arrived.
+
+Chinese language and folded state restored.
+
+[Full report and screenshot paths](/Users/zyin/dev/calendar_widget_codex_result.md)
