@@ -1,0 +1,41 @@
+I've written the 2x2 spec and mockups in `docs/design/v2/`. Lunar text fits without clipping at 110×110 and above, but at 2x2 it is very small (details below). The PNGs are from headless Chrome. I didn't change any app source, and nothing is committed.
+
+**Files**
+- `DESIGN_2X2.md`: the spec.
+- `preview_2x2.html`: the mockups. A `spec()` function builds every mockup from the spec's numbers, and the cells clip their overflow, so text that wouldn't fit on a device would show as cut off here too.
+- PNGs (`2x2`, `2x2-zoom`, `fold`, `mid`, `big`, `5x5`, `all`): rendered at device pixels (2.625 px per dp for the cover, 2.25 for the inner screen), so they show real pixel sizes.
+
+**Main recommendations**
+- **Widget sizes:** keep 4x4 as the default when the widget is added. Set the smallest resize to 110dp × 110dp, which makes 2x2 the floor. Don't set a maximum.
+- **Size classes, by dp rather than cell count:**
+
+  | Class | Width × height (dp) |
+  |---|---|
+  | Tiny | under 170 in either direction |
+  | Small | under 240 wide or under 250 tall |
+  | Medium | under 310 wide or under 320 tall |
+  | Large | anything bigger |
+
+  There is also a Micro variant of Tiny for launchers that report less than 110dp for a 2x2.
+- **Space above the grid at 2x2:** 34dp in total, down from 68. That is 5dp padding top and 4dp bottom, a 16dp header (12dp month label, 8dp sun icons, 7dp times), an 8dp weekday row and a 1dp gap. Use dp for all text, the header included.
+- **Cell text:** sized from the actual row height and column width, with a 6dp floor for numbers and 4.5dp for lunar text. At 2x2 the lunar line overlaps the number's line box by 0.75dp.
+- **Line spacing (needs a device check):** set `fallbackLineSpacing="false"` on the cell text. Without it, Android makes lines with Chinese text about 24% taller, and a 6-row month no longer fits at 2x2.
+- **Today pill:** at Tiny and Micro it wraps its text instead of filling the cell, so it doesn't stretch into a bar at 3x2 or 2x3.
+- **Set location hint:** at 2x2 it becomes a two-line "Set / location" at 6dp, next to the `--:--` placeholders.
+- **Fallback size map (API 31+):** 96×96, 110×110, 180×110, 110×180, 180×180, 250×250 and 320×320. Each is rendered at its own size. The 96×96 entry stops an under-sized 2x2 from getting the 110 layout and clipping.
+
+**The `rowHeight < 30` rule must go.** With the old 68dp of header space, a 110dp widget gets 8.4dp rows, so lunar text is hidden on every 2x2. It is also hidden on 3x3 and 4x3. If any guard stays, base it on whether the text fits. It would then only trigger below 96dp tall for a 6-row month, 85dp for a 5-row month, or 81dp wide — all smaller than a 2x2.
+
+**How small 2x2 really is:**
+
+| | Day numbers | Lunar text |
+|---|---|---|
+| 5-row month at 110dp | 7.9dp (~21px) | 5.5dp (~0.87mm, ~14px) |
+| 6-row month at 110dp | 6.6dp | 4.6dp (~12px) |
+
+Simple characters like 初一 or 廿三 stay distinct, but they read up close, not at a glance. Android's smallest standard text style is 11sp. On the wider inner screen, a 2x2 gets 6.5dp lunar text.
+
+**Caveats:**
+- The Fold cover and inner 2x2 sizes (104×112 and 150×140) are my assumptions, not measurements.
+- The screenshots use Microsoft YaHei for the Chinese text and a synthesized bold Roboto, because Noto CJK and Roboto Bold aren't installed here.
+- With up to 7 sizes, each holding 43 nested views, the widget update gets larger. Check its size and keep it to about 8 sizes or fewer.

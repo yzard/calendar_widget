@@ -1,0 +1,44 @@
+The spec, the preview and 7 PNGs are in `docs/design/v6/`. I only wrote inside v6, plus scratch files in `/tmp`. The other changes in `git status` (README, Gradle, Kotlin, tests) are the coding agent's, not mine.
+
+**Main finding: on the nominal 2x2 and 4x4, English 12-hour times can't fit in one row without shrinking something.** Two times side by side are about twice as wide as the stacked column. To fit next to SEPTEMBER at 4x4 (250 dp), the times would have to drop to about 8.5 dp, against 13 dp today. That defeats the point of the change, so the rule keeps the stacked layout there. The single row kicks in where there's room:
+
+| | Single row | Stacked fallback |
+|---|---|---|
+| 2x2 at 110 dp and the ~104 dp cover | 中文 24h only | English, and 中文 12h |
+| Inner-screen 2x2 / 4x2 (150 dp) | all languages and formats | — |
+| 4x4 at 250 dp | 中文 12h and 24h | English 12h and 24h |
+| 4x4 at 290 dp or wider, and 5x5 | everything | — |
+| 4x2 | follows the 2x2 result for the left pane's size | |
+
+**The rule:**
+- **Smallest row type:** the times start at today's stacked size and never go below it: Micro 6.5, Tiny 7, Small 9, Medium 13, Large 15 dp. They can grow to 8 / 9.5 / 12 / 17 / 20 dp.
+- **Icons:** 1.3 × the time size, rounded down to 0.5 dp.
+- **Gaps:** icon to time and sunrise to sunset are set per class, with a standard and a tight value.
+- **Month floor in row mode:** at least 1.3 × the smallest time size and never below the v5 minimum: 8.5 / 9.5 / 12 / 17 / 20 dp.
+- **Fit test:** month width + month gap + sun group width ≤ header content width.
+- **Cascade:** smallest time size, then tight gaps, then stacked. Stack when the longest month would drop below its floor.
+- **Longest month decides the mode.** SEPTEMBER (English) or 十二月 (中文) decides row vs stacked, so the layout doesn't flip from month to month. The month itself still gets as large as it can, as in v5.
+- **Month first:** the times only grow into width the month can't use because it's already at its cap.
+
+**Time strings:** English 12h `7:04 AM`, English 24h `07:04`, Chinese 12h `上午7:04` (no space, which is what Android's zh-CN format gives), Chinese 24h `07:04`. Nothing is ever truncated.
+
+**Hidden sun:** the whole sun box is removed and the month gap goes with it, so the month gets its full size: DECEMBER 12/30 dp and 十二月 11/27 dp at 2x2/4x4. No gap is left on the right.
+
+**Testing:** all 27 mockups pass a browser check that confirms no clipping or overlap of the month or times. The rendered widths match the computed ones to within 0.05 dp.
+
+One mockup bug turned up during the screenshots: a CSS class name clashed with the page layout and made the month look clipped. I fixed it, and it wasn't a problem with the math.
+
+**Accepted trade-offs:**
+- **Seasonal flip:** at high latitudes, a two-digit 12h hour (e.g. `10:12 AM`) can switch the mode on the few days a year it changes. Measuring a fixed `10:00` instead would make it stable but delay the row for everyone.
+- **Android 8–11 (API 26–30):** icon size and margins can't be changed at runtime there, so those versions stay at the smallest time size with standard gaps.
+
+Files are in `docs/design/v6/`:
+- DESIGN_SUN_ROW.md
+- preview_sun_row.html
+- preview_sun_row-4x4.png
+- preview_sun_row-4x2.png
+- preview_sun_row-2x2.png
+- preview_sun_row-hidden.png
+- preview_sun_row-stress.png
+- preview_sun_row-zoom.png
+- preview_sun_row-all.png
