@@ -1,0 +1,3 @@
+-o [REPORT.md](/Users/zyin/dev/calendar_widget_verify_r4/REPORT.md) updated. Widget 46 removed; 44 remains 2×2. Inner 4×4 passed; inner Calendar launch targeted today. Prefs, fold=0, stay_on=2, timeout=30000 restored. R4-01 retained; commit unchanged.
+
+Secure lock returned—**enter PIN again**. Outer tap, permission accuracy metadata, displaced eBay/Amazon folder, and final visual restoration remain outstanding.

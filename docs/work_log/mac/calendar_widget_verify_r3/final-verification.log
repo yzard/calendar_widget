@@ -1,0 +1,26 @@
+Final verification
+List of devices attached
+RFGL80ME0WA            device usb:17825792X product:h8quew model:SM_F971U1 device:h8q transport_id:1
+
+
+2026-12-05T20:03:18+0800
+
+Committed state: DeviceState{identifier=0, name='CLOSED', app_accessible=true, cancel_when_requester_not_on_top=false}
+
+System locale: zh-Hans-CN
+
+versionCode=1 minSdk=26 targetSdk=35
+versionName=1.0
+android.permission.READ_CALENDAR: granted=true, flags=[ USER_SET|USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+defaultWeek=SUNDAY
+hideLunar.44=false
+week.44=SUNDAY
+defaultHideSun=false
+defaultHideLunar=false
+widgetLanguage=zh
+calendarDenied=false
+hideSun.44=false
+App widget count: 1
+Widget ID 44
+Source HEAD: 88e115afa687f08e5495ed2cb5955bdfd683c85e
+Source git status: ''

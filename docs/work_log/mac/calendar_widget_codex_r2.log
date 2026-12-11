@@ -1,0 +1,2600 @@
+Reading additional input from stdin...
+WARNING: This thread is configured to ask a human for approval. `codex exec` runs non-interactively and immediately rejects approval requests it receives.
+- To review requests yourself, run this turn from the TUI.
+- To change the thread's saved reviewer, pass `--config 'approvals_reviewer="auto_review"'` to `codex exec resume`.
+- To disable approval prompts for this and future turns, pass `--config 'approval_policy="never"'` to `codex exec resume`.
+OpenAI Codex v0.174.0
+--------
+workdir: /Users/zyin/dev
+model: gpt-6-astra
+provider: openai
+approval: on-request
+sandbox: danger-full-access
+reasoning effort: low
+reasoning summaries: none
+session id: 01a24555-2c00-7111-b922-4a94bad94b97
+--------
+user
+# Round 2: calendar_widget on-device verification (Samsung Z Fold 8)
+
+Do ALL work yourself. Do not ask for confirmation. Report bugs only — NEVER change app source code. NEVER modify the Arch repo. NEVER push to GitHub.
+
+## Critical reporting rule
+Write your FULL detailed report yourself to:
+  `/Users/zyin/dev/calendar_widget_verify_r2/REPORT.md`
+as you go (append findings), and finish with a complete final section there.
+Also keep a short last-message summary for the CLI `-o` file (that file may only get the last turn — so REPORT.md is the authoritative deliverable).
+
+## Source sync (READ-ONLY)
+- Arch: user `zyin`, host via nested SSH: `ssh nas 'ssh zyin@192.168.1.20 ...'`
+- Path: `~/dev/calendar_widget`, branch `main`, commit `98f8a39` (full: `98f8a39958fdd6caee13e526fab1f7c1783c1fac`)
+- Destination on Mac: `~/dev/calendar_widget` (replace previous copy)
+- Exclude: `.work/`, `build/`, `.gradle/` — INCLUDING nested `app/build` (last round tar missed nested app/build; fix the exclude this time)
+- Suggested:
+  ```bash
+  rm -rf ~/dev/calendar_widget
+  ssh nas 'ssh zyin@192.168.1.20 "cd ~/dev && tar \
+    --exclude=calendar_widget/.work \
+    --exclude=calendar_widget/build \
+    --exclude=calendar_widget/.gradle \
+    --exclude=calendar_widget/app/build \
+    --exclude=calendar_widget/**/build \
+    --exclude=calendar_widget/**/.gradle \
+    -cf - calendar_widget"' | tar -C ~/dev -xf -
+  cd ~/dev/calendar_widget && git rev-parse HEAD   # must start with 98f8a39
+  # Confirm no build/ dirs present
+  find . -type d \( -name build -o -name .gradle -o -name .work \) | head
+  ```
+
+## Build
+JDK 17 + Android SDK platform 35 / build-tools 35.0.0 should already be installed from round 1.
+```bash
+export JAVA_HOME=/opt/homebrew/opt/openjdk@17
+export ANDROID_HOME=$HOME/Library/Android/sdk
+export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH"
+printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
+./gradlew testDebugUnitTest assembleDebug lintDebug
+```
+Expect **26** unit tests. Log to `~/dev/calendar_widget_verify_r2/build.log`.
+Then:
+```bash
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+Only install/uninstall package `info.zhuoyin.calendarwidget`. Resizing/placing its widgets on the home screen is fine. Do not touch other apps/system settings except temporary language change for regression (then restore).
+
+## Evidence dir
+`~/dev/calendar_widget_verify_r2/`
+Outer display ID (from last round): `4630947123231501204`
+Inner display ID: `4630947004648141459`
+Use: `adb exec-out screencap -p -d <id> > file.png`
+Inner screen: `adb shell cmd device_state state 3` then capture; restore with `adb shell cmd device_state state reset` when done.
+
+## New features this round
+1. Widget can resize down to **2x2** (minResize 110dp); default placement 4x4.
+2. When wide-and-short enough (e.g. 2x4 / 4x2) it **splits**: month calendar left, today's events right. Events from system CalendarContract; needs **READ_CALENDAR**.
+   - OK to grant READ_CALENDAR to this package only; leave it granted after testing; note that in REPORT.md.
+3. When events don't fit: `+N more`. Separate empty states: no permission / no calendars / no events today.
+
+## Verify (outer AND inner)
+1. **2x2**: layout complete, no truncation; can lunar small text still be read? Screenshots required.
+2. **Split layout**: under One UI's real grid, do 2x4 and 4x2 actually split? Report exactly which sizes split on the real device, for outer and for inner. (On emulator, outer portrait 4x2 was nearly square and only showed month.)
+3. **Today's events**:
+   - FIRST capture no-permission empty state (before grant, or temporarily revoke, then re-grant).
+   - After granting READ_CALENDAR, does it show Google Calendar events already synced on the phone?
+   - In REPORT.md and any message: report ONLY how many events were shown and whether the count/set matches Google Calendar for today. **Do NOT include event titles or content anywhere.**
+4. **Round-1 regression** (quick): 4x4 layout (DEC, sunrise/sunset, Su–Sa, weekend red, dim adj months, today highlight, lunar), sunrise/sunset sane, tap opens Google Calendar month view, first-day setting still works, language refresh still works. Restore language after.
+
+## Privacy
+NEVER write calendar event titles, descriptions, attendees, or other event content into REPORT.md, screenshots annotations, logs you create, or the -o summary. Event *count* and pass/fail matching is fine. Screenshots of the widget that incidentally show titles on-device are OK as image files, but do not transcribe titles into text.
+
+## After testing
+- Restore folded state (`device_state state reset`)
+- Restore system language if changed
+- Leave READ_CALENDAR granted
+- Only this package's widgets may be added/resized on the home screen
+
+## If human needed
+Try adb first. If impossible, write exactly what the user must do in REPORT.md.
+
+## REPORT.md must include
+- Build / unit test count (expect 26) / lint results
+- Pass/fail per check, outer and inner where relevant
+- Exact which sizes split on real device (outer + inner)
+- Event count match (no titles); empty-state result
+- Regression results
+- Absolute Mac screenshot paths (2x2 outer+inner, split examples, events, empty state, regressions as useful)
+- Bugs with screenshot paths + exact repro steps (or "no confirmed bugs")
+- Settings restored; note READ_CALENDAR left granted
+codex
+I’ll sync the specified commit, build and test it, then verify both displays with adb. I’ll append evidence and findings to `/Users/zyin/dev/calendar_widget_verify_r2/REPORT.md` throughout, without changing app source or the Arch repository.
+
+exec
+/bin/zsh -lc 'pwd; ls -d calendar_widget* 2>/dev/null; which adb; ls /opt/homebrew/opt/openjdk@17/bin/java' in /Users/zyin/dev
+ succeeded in 0ms:
+/Users/zyin/dev
+calendar_widget
+calendar_widget_codex_brief_r2.md
+calendar_widget_codex_brief.md
+calendar_widget_codex_r2_last.md
+calendar_widget_codex_r2.log
+calendar_widget_codex_result.md
+calendar_widget_codex.log
+calendar_widget_verify
+calendar_widget_verify_r2
+/opt/homebrew/bin/adb
+/opt/homebrew/opt/openjdk@17/bin/java
+
+exec
+/bin/zsh -lc "mkdir -p /Users/zyin/dev/calendar_widget_verify_r2
+cat > /Users/zyin/dev/calendar_widget_verify_r2/REPORT.md <<'EOF'
+# Round 2 on-device verification
+
+Verification started 2026-12-05. Authoritative report; findings appended during work. Scope: commit 98f8a39958fdd6caee13e526fab1f7c1783c1fac, Samsung Z Fold 8, outer and inner displays. No source changes, Arch writes, GitHub pushes, or delegation. Calendar content will not be recorded in text.
+
+## Source synchronization
+Pending read-only archive transfer. All directories named build, .gradle, or .work will be excluded at every depth.
+EOF
+ssh nas 'ssh zyin@192.168.1.20 \"cd ~/dev/calendar_widget && git rev-parse HEAD && git branch --show-current && git status --porcelain\"'
+adb devices -l" in /Users/zyin/dev
+ succeeded in 8100ms:
+98f8a39958fdd6caee13e526fab1f7c1783c1fac
+main
+List of devices attached
+RFGL80ME0WA            device usb:17825792X product:h8quew model:SM_F971U1 device:h8q transport_id:1
+
+
+exec
+/bin/zsh -lc "set -o pipefail
+rm -rf /Users/zyin/dev/calendar_widget
+ssh nas 'ssh zyin@192.168.1.20 \"cd ~/dev && tar --exclude=build --exclude=.gradle --exclude=.work -cf - calendar_widget\"' | tar -C /Users/zyin/dev -xf -
+git -C /Users/zyin/dev/calendar_widget rev-parse HEAD
+find /Users/zyin/dev/calendar_widget -type d \\( -name build -o -name .gradle -o -name .work \\)
+find /Users/zyin/dev -maxdepth 2 -name AGENTS.md" in /Users/zyin/dev
+2026-12-05T08:32:55.545947Z ERROR codex_app_server::bespoke_event_handling: client approval request failed
+ exited 1:
+2026-12-05T08:32:55.548773Z ERROR codex_core::tools::router: error=exec_command failed: CreateProcess { message: "Rejected(\"approval request failed\")" }
+codex
+The read-only check confirms Arch is clean on `main` at the required commit, and adb sees the phone.
+
+Automatic approval review rejected the command that would delete the previous Mac copy and sync the source; it gave no further reason. I’ll preserve that copy under a backup name and transfer a fresh copy instead.
+
+exec
+/bin/zsh -lc "mv /Users/zyin/dev/calendar_widget /Users/zyin/dev/calendar_widget_verify_r2/previous_mac_copy
+ssh nas 'ssh zyin@192.168.1.20 \"cd ~/dev && tar --exclude=build --exclude=.gradle --exclude=.work -cf - calendar_widget\"' | tar -C /Users/zyin/dev -xf -
+git -C /Users/zyin/dev/calendar_widget rev-parse HEAD
+find /Users/zyin/dev/calendar_widget -type d \\( -name build -o -name .gradle -o -name .work \\)
+find /Users/zyin/dev -maxdepth 2 -name AGENTS.md" in /Users/zyin/dev
+exec
+/bin/zsh -lc 'ls /Users/zyin/dev/calendar_widget_verify
+adb shell getprop persist.sys.locale
+adb shell date
+adb shell cmd device_state state' in /Users/zyin/dev
+ succeeded in 42ms:
+appwidget-inner.txt
+appwidget-state.txt
+build-final.log
+build.log
+calendar-activity.txt
+copied-build-not-used
+crash-buffer.txt
+google-calendar-tap.png
+gps-observation.png
+gradle-threads.txt
+initial-screen.png
+inner-adb-opened.png
+install.log
+kotlin-compiler-embeddable-2.1.20.jar
+location-final.txt
+location-state.txt
+outer-before.png
+outer-chinese-restored.png
+outer-english.png
+outer-home.png
+outer-monday.png
+outer-saturday.png
+outer-sunday.png
+sdk-install.log
+sdk-licenses.log
+settings-monday.png
+toolchain-install.log
+widget-picker.png
+widget-prefs-final.xml
+widget-prefs.xml
+window.xml
+zh-Hans-CN
+Sat Dec  5 16:33:25 CST 2026
+Committed state: DeviceState{identifier=0, name='CLOSED', app_accessible=true, cancel_when_requester_not_on_top=false}
+
+ succeeded in 22154ms:
+98f8a39958fdd6caee13e526fab1f7c1783c1fac
+/Users/zyin/dev/home_service/AGENTS.md
+/Users/zyin/dev/momento/AGENTS.md
+/Users/zyin/dev/scaler/AGENTS.md
+/Users/zyin/dev/llh-reference-intervals/AGENTS.md
+
+exec
+/bin/zsh -lc 'ls /Users/zyin/dev/calendar_widget
+adb exec-out screencap -p -d 4630947123231501204 > /Users/zyin/dev/calendar_widget_verify_r2/outer-initial.png' in /Users/zyin/dev
+ succeeded in 955ms:
+app
+build.gradle.kts
+docs
+gradle
+gradle.properties
+gradlew
+gradlew.bat
+local.properties
+README.md
+settings.gradle.kts
+
+exec
+/bin/zsh -lc "cat >> /Users/zyin/dev/calendar_widget_verify_r2/REPORT.md <<'EOF'
+
+- Arch read-only check: clean main at exact required full commit.
+- Fresh Mac copy: exact required commit; "'`find` confirmed zero build/.gradle/.work directories before build, including nested paths. Used tar basename exclusions at all depths.
+- Automatic approval review rejected the initial delete-and-sync command without a detailed reason. Previous Mac copy preserved at `/Users/zyin/dev/calendar_widget_verify_r2/previous_mac_copy`; fresh source transferred successfully.
+- Device: SM_F971U1, adb connected. Initial locale zh-Hans-CN; initial state CLOSED (0). Device date 2026-12-05 CST.
+EOF
+export JAVA_HOME=/opt/homebrew/opt/openjdk@17
+export ANDROID_HOME=/Users/zyin/Library/Android/sdk
+export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH"
+printf '"'sdk.dir=%s\\n' \""'$ANDROID_HOME" > local.properties
+./gradlew testDebugUnitTest assembleDebug lintDebug > /Users/zyin/dev/calendar_widget_verify_r2/build.log 2>&1' in /Users/zyin/dev/calendar_widget
+exec
+/bin/zsh -lc 'rg --files app/src | head -60
+cat app/src/main/AndroidManifest.xml' in /Users/zyin/dev/calendar_widget
+ succeeded in 0ms:
+app/src/main/AndroidManifest.xml
+app/src/main/java/info/zhuoyin/calendarwidget/DeviceAgenda.kt
+app/src/main/java/info/zhuoyin/calendarwidget/MonthWidget.kt
+app/src/main/java/info/zhuoyin/calendarwidget/OpenCalendarActivity.kt
+app/src/main/java/info/zhuoyin/calendarwidget/WidgetViews.kt
+app/src/main/java/info/zhuoyin/calendarwidget/SettingsActivity.kt
+app/src/main/java/info/zhuoyin/calendarwidget/AgendaViews.kt
+app/src/main/java/info/zhuoyin/calendarwidget/WidgetLocation.kt
+app/src/main/java/info/zhuoyin/calendarwidget/WidgetLayout.kt
+app/src/main/res/values-v31/dimens.xml
+app/src/main/java/info/zhuoyin/calendarwidget/core/TodayAgenda.kt
+app/src/main/java/info/zhuoyin/calendarwidget/core/LunarCalendar.kt
+app/src/main/java/info/zhuoyin/calendarwidget/core/MonthGrid.kt
+app/src/main/java/info/zhuoyin/calendarwidget/core/SolarTimes.kt
+app/src/main/res/drawable-nodpi/widget_preview.png
+app/src/test/java/info/zhuoyin/calendarwidget/WidgetViewsTest.kt
+app/src/test/java/info/zhuoyin/calendarwidget/WidgetLayoutTest.kt
+app/src/main/res/layout/widget_event_micro.xml
+app/src/main/res/layout/widget_cell.xml
+app/src/main/res/layout/widget_split_small.xml
+app/src/main/res/layout/widget_split_tiny.xml
+app/src/main/res/layout/widget_event_tiny.xml
+app/src/main/res/layout/widget_event_small.xml
+app/src/main/res/layout/widget_medium.xml
+app/src/main/res/layout/widget_split_micro.xml
+app/src/main/res/layout/widget_cell_small.xml
+app/src/main/res/layout/widget_tiny.xml
+app/src/main/res/layout/widget_micro.xml
+app/src/main/res/layout/widget_small.xml
+app/src/main/res/layout/settings.xml
+app/src/main/res/layout/widget_cell_tiny.xml
+app/src/main/res/layout/widget_agenda.xml
+app/src/main/res/layout/widget_large.xml
+app/src/main/res/layout/widget_grid.xml
+app/src/main/res/xml/data_extraction.xml
+app/src/main/res/xml/month_widget.xml
+app/src/test/java/info/zhuoyin/calendarwidget/core/TodayAgendaTest.kt
+app/src/test/java/info/zhuoyin/calendarwidget/core/SolarTimesTest.kt
+app/src/test/java/info/zhuoyin/calendarwidget/core/MonthGridTest.kt
+app/src/test/java/info/zhuoyin/calendarwidget/core/LunarCalendarTest.kt
+app/src/main/res/drawable/agenda_chip.xml
+app/src/main/res/drawable/event_pip.xml
+app/src/main/res/drawable/bg_today_tiny.xml
+app/src/main/res/drawable/ic_sunrise.xml
+app/src/main/res/drawable/bg_today.xml
+app/src/main/res/drawable/bg_today_large.xml
+app/src/main/res/drawable/bg_today_small.xml
+app/src/main/res/drawable/bg_widget.xml
+app/src/main/res/drawable/app_icon.xml
+app/src/main/res/drawable/bg_widget_compact.xml
+app/src/main/res/drawable/ic_sunset.xml
+app/src/main/res/values/settings.xml
+app/src/main/res/values/resources.xml
+app/src/main/res/values/agenda.xml
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <queries><package android:name="com.google.android.calendar" /></queries>
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <uses-feature android:name="android.hardware.location.network" android:required="false" />
+    <application android:label="@string/app_name" android:allowBackup="false"
+        android:fullBackupContent="false" android:dataExtractionRules="@xml/data_extraction"
+        android:supportsRtl="true"
+        android:theme="@style/SettingsTheme" android:icon="@drawable/app_icon">
+        <activity android:name=".SettingsActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".OpenCalendarActivity" android:exported="false"
+            android:excludeFromRecents="true" android:theme="@android:style/Theme.NoDisplay" />
+        <receiver android:name=".MonthWidget" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/month_widget" />
+        </receiver>
+    </application>
+</manifest>
+
+exec
+/bin/zsh -lc 'cat app/src/main/java/info/zhuoyin/calendarwidget/WidgetLayout.kt app/src/main/java/info/zhuoyin/calendarwidget/DeviceAgenda.kt app/src/main/java/info/zhuoyin/calendarwidget/SettingsActivity.kt
+cat app/src/main/res/xml/month_widget.xml
+tail -10 /Users/zyin/dev/calendar_widget_verify_r2/build.log' in /Users/zyin/dev/calendar_widget
+ succeeded in 0ms:
+package info.zhuoyin.calendarwidget
+
+internal enum class LayoutSize(
+    val layout: Int,
+    val cellLayout: Int,
+    val pill: Int,
+    val reservedHeight: Int,
+    val sidePadding: Int,
+    val marginH: Float,
+    val marginV: Float,
+    val maxNumber: Float,
+    val maxLunar: Float,
+) {
+    MICRO(R.layout.widget_micro, R.layout.widget_cell_tiny, R.drawable.bg_today_tiny, 27, 4, .5f, 0f, 11f, 6.5f),
+    TINY(R.layout.widget_tiny, R.layout.widget_cell_tiny, R.drawable.bg_today_tiny, 34, 5, .5f, 0f, 11f, 6.5f),
+    SMALL(R.layout.widget_small, R.layout.widget_cell_small, R.drawable.bg_today_small, 48, 8, 1.5f, .5f, 15f, 9f),
+    MEDIUM(R.layout.widget_medium, R.layout.widget_cell, R.drawable.bg_today, 92, 12, 2f, 1f, 20f, 10f),
+    LARGE(R.layout.widget_large, R.layout.widget_cell, R.drawable.bg_today_large, 118, 16, 2f, 1f, 25f, 12f);
+
+    val compact get() = this == TINY || this == MICRO
+
+    companion object {
+        fun forBounds(width: Float, height: Float, rows: Int): LayoutSize = when {
+            width < 170 || height < 170 ->
+                if ((height - TINY.reservedHeight) / rows < 11.54f) MICRO else TINY
+            width < 240 || height < 250 -> SMALL
+            width < 310 || height < 320 -> MEDIUM
+            else -> LARGE
+        }
+    }
+}
+
+internal class CellMetrics(val size: LayoutSize, width: Float, height: Float, rows: Int) {
+    val innerHeight = (height - size.reservedHeight) / rows - 2 * size.marginV
+    val innerWidth = (width - 2 * size.sidePadding) / 7 - 2 * size.marginH
+    val number = minOf(innerHeight * (if (size.compact) .52f else .48f), innerWidth / 1.2f)
+        .coerceIn(6f, size.maxNumber)
+    private val lunar = minOf(innerHeight * (if (size.compact) .36f else .30f), innerWidth / 2.1f)
+        .coerceIn(4.5f, size.maxLunar)
+
+    fun lunarSize(label: String) = if (label.length > 2) minOf(lunar, innerWidth.coerceAtLeast(1f) / 3.1f) else lunar
+}
+
+internal enum class SplitLayout(
+    val monthSize: LayoutSize,
+    val layout: Int, val row: Int, val gutter: Int, val minimumAgenda: Int,
+    val header: Int, val gap: Float, val padBottom: Int, val rowHeight: Int, val moreHeight: Int,
+    val dateText: Float, val lunarText: Float, val primaryText: Float, val secondaryText: Float,
+    val chipHeight: Int, val chipText: Float, val timeInset: Float, val moreText: Float,
+) {
+    MICRO(LayoutSize.MICRO, R.layout.widget_split_micro, R.layout.widget_event_micro, gutter = 9, minimumAgenda = 100,
+        header = 13, gap = 1.5f, padBottom = 3, rowHeight = 12, moreHeight = 9,
+        dateText = 10f, lunarText = 6f, primaryText = 8.5f, secondaryText = 6.5f,
+        chipHeight = 12, chipText = 7f, timeInset = 5f, moreText = 7f),
+    TINY(LayoutSize.TINY, R.layout.widget_split_tiny, R.layout.widget_event_tiny, gutter = 9, minimumAgenda = 100,
+        header = 16, gap = 2f, padBottom = 4, rowHeight = 13, moreHeight = 10,
+        dateText = 12f, lunarText = 7f, primaryText = 9f, secondaryText = 7f,
+        chipHeight = 14, chipText = 8f, timeInset = 6f, moreText = 7.5f),
+    SMALL(LayoutSize.SMALL, R.layout.widget_split_small, R.layout.widget_event_small, gutter = 14, minimumAgenda = 140,
+        header = 22, gap = 3f, padBottom = 6, rowHeight = 20, moreHeight = 13,
+        dateText = 16f, lunarText = 9f, primaryText = 11.5f, secondaryText = 9f,
+        chipHeight = 20, chipText = 10f, timeInset = 8f, moreText = 9.5f);
+
+    companion object {
+        fun forBounds(width: Float, height: Float, rows: Int): SplitLayout? {
+            val split = when (LayoutSize.forBounds(height, height, rows)) {
+                LayoutSize.MICRO -> MICRO
+                LayoutSize.TINY -> TINY
+                LayoutSize.SMALL, LayoutSize.MEDIUM, LayoutSize.LARGE -> SMALL
+            }
+            return split.takeIf { width - height - it.gutter >= it.minimumAgenda }
+        }
+    }
+}
+package info.zhuoyin.calendarwidget
+
+import android.Manifest.permission.READ_CALENDAR
+import android.content.ContentUris
+import android.content.Context
+import android.content.pm.PackageManager
+import android.provider.CalendarContract.Attendees
+import android.provider.CalendarContract.Calendars
+import android.provider.CalendarContract.Instances
+import info.zhuoyin.calendarwidget.core.AgendaDay
+import info.zhuoyin.calendarwidget.core.AgendaItem
+import info.zhuoyin.calendarwidget.core.CalendarEvent
+
+internal sealed interface DeviceAgenda {
+    data object PermissionNeeded : DeviceAgenda
+    data object NoCalendars : DeviceAgenda
+    data object Unavailable : DeviceAgenda
+    data class Events(val items: List<AgendaItem>) : DeviceAgenda
+
+    companion object {
+        fun allowed(context: Context) =
+            context.checkSelfPermission(READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
+
+        fun read(context: Context, day: AgendaDay): DeviceAgenda {
+            if (!allowed(context)) return PermissionNeeded
+            val resolver = context.contentResolver
+            try {
+                val hasCalendar = resolver.query(Calendars.CONTENT_URI, arrayOf(Calendars._ID),
+                    "${Calendars.VISIBLE}=1", null, null)?.use { it.moveToFirst() } ?: return Unavailable
+                if (!hasCalendar) return NoCalendars
+                val uri = Instances.CONTENT_URI.buildUpon().apply {
+                    ContentUris.appendId(this, day.queryStart)
+                    ContentUris.appendId(this, day.queryEnd)
+                }.build()
+                val columns = arrayOf(Instances.EVENT_ID, Instances.TITLE, Instances.BEGIN, Instances.END,
+                    Instances.ALL_DAY, Instances.DISPLAY_COLOR)
+                val selection = "${Instances.VISIBLE}=1 AND " +
+                    "(${Instances.SELF_ATTENDEE_STATUS} IS NULL OR ${Instances.SELF_ATTENDEE_STATUS}!=?)"
+                val args = arrayOf(Attendees.ATTENDEE_STATUS_DECLINED.toString())
+                val events = resolver.query(uri, columns, selection, args, null)?.use { cursor ->
+                    buildList<CalendarEvent> {
+                        while (cursor.moveToNext()) {
+                            add(CalendarEvent(cursor.getLong(0), cursor.getString(1).orEmpty(), cursor.getLong(2),
+                                cursor.getLong(3), cursor.getInt(4) != 0,
+                                if (cursor.isNull(5)) null else cursor.getInt(5)))
+                        }
+                    }
+                } ?: return Unavailable
+                return Events(day.items(events))
+            } catch (_: SecurityException) {
+                return PermissionNeeded
+            } catch (_: android.database.SQLException) {
+                return Unavailable
+            }
+        }
+    }
+}
+package info.zhuoyin.calendarwidget
+
+import android.Manifest.permission.ACCESS_COARSE_LOCATION
+import android.Manifest.permission.ACCESS_FINE_LOCATION
+import android.Manifest.permission.READ_CALENDAR
+import android.app.Activity
+import android.appwidget.AppWidgetManager
+import android.content.Intent
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.view.View
+import android.widget.Button
+import android.widget.RadioGroup
+import android.widget.TextView
+import info.zhuoyin.calendarwidget.core.WeekStart
+
+class SettingsActivity : Activity(), LocationListener {
+    private val id by lazy {
+        intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+    }
+    private val single get() = id != AppWidgetManager.INVALID_APPWIDGET_ID
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setResult(RESULT_CANCELED)
+        setContentView(R.layout.settings)
+        findViewById<TextView>(R.id.scope).setText(if (single) R.string.this_widget else R.string.all_widgets)
+        val choices = findViewById<RadioGroup>(R.id.week_choices)
+        choices.check(when (MonthWidget.weekStart(this, id)) {
+            WeekStart.SUNDAY -> R.id.sunday
+            WeekStart.MONDAY -> R.id.monday
+            WeekStart.SATURDAY -> R.id.saturday
+        })
+        findViewById<Button>(R.id.use_location).setOnClickListener {
+            requestPermissions(arrayOf(ACCESS_COARSE_LOCATION, ACCESS_FINE_LOCATION), 1)
+        }
+        findViewById<Button>(R.id.allow_calendar).setOnClickListener { requestCalendar() }
+        findViewById<Button>(R.id.app_permissions).setOnClickListener {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+        }
+        findViewById<Button>(R.id.save).setOnClickListener {
+            val first = when (choices.checkedRadioButtonId) {
+                R.id.saturday -> WeekStart.SATURDAY
+                R.id.monday -> WeekStart.MONDAY
+                else -> WeekStart.SUNDAY
+            }
+            val ids = if (single) intArrayOf(id) else MonthWidget.ids(this)
+            val prefs = MonthWidget.preferences(this).edit()
+            if (!single) prefs.putString("defaultWeek", first.name)
+            ids.forEach { prefs.putString("week.$it", first.name) }
+            prefs.apply()
+            MonthWidget.update(this, ids)
+            if (ids.isNotEmpty()) MonthWidget.schedule(this)
+            WidgetLocation.subscribe(this)
+            setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id))
+            finish()
+        }
+        if (savedInstanceState == null && intent.getBooleanExtra(REQUEST_CALENDAR, false)) requestCalendar()
+    }
+
+    private fun requestCalendar() {
+        if (DeviceAgenda.allowed(this)) return
+        val prefs = MonthWidget.preferences(this)
+        if (prefs.getBoolean("calendarDenied", false) && !shouldShowRequestPermissionRationale(READ_CALENDAR)) {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+        } else {
+            requestPermissions(arrayOf(READ_CALENDAR), CALENDAR_PERMISSION)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        WidgetLocation.listen(this, this)
+        WidgetLocation.subscribe(this)
+        updateStatus()
+        MonthWidget.update(this)
+    }
+
+    override fun onPause() {
+        getSystemService(LocationManager::class.java).removeUpdates(this)
+        super.onPause()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 1) {
+            WidgetLocation.listen(this, this)
+        } else if (requestCode == CALENDAR_PERMISSION && grantResults.isNotEmpty()) {
+            MonthWidget.preferences(this).edit().putBoolean("calendarDenied", !DeviceAgenda.allowed(this)).apply()
+        }
+        updateStatus()
+        MonthWidget.update(this)
+    }
+
+    override fun onLocationChanged(location: Location) {
+        if (WidgetLocation.store(this, location)) MonthWidget.update(this)
+        updateStatus()
+    }
+
+    // Required by LocationListener on API 26–29.
+    @Deprecated("Legacy callback")
+    override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+    override fun onProviderEnabled(provider: String) { WidgetLocation.listen(this, this) }
+    override fun onProviderDisabled(provider: String) { updateStatus() }
+
+    private fun updateStatus() {
+        val calendarAllowed = DeviceAgenda.allowed(this)
+        findViewById<TextView>(R.id.calendar_status).setText(if (calendarAllowed) R.string.agenda_on else R.string.agenda_off)
+        findViewById<View>(R.id.allow_calendar).visibility = if (calendarAllowed) View.GONE else View.VISIBLE
+        val granted = WidgetLocation.allowed(this)
+        val cached = WidgetLocation.latest(this) != null
+        findViewById<TextView>(R.id.location_status).setText(when {
+            cached -> R.string.location_cached
+            granted -> R.string.location_searching
+            else -> R.string.location_missing
+        })
+        findViewById<View>(R.id.use_location).visibility = if (granted) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.background_hint).visibility =
+            if (granted && Build.VERSION.SDK_INT >= 29 && !WidgetLocation.backgroundAllowed(this)) View.VISIBLE else View.GONE
+    }
+
+    companion object {
+        const val REQUEST_CALENDAR = "info.zhuoyin.calendarwidget.REQUEST_CALENDAR"
+        private const val CALENDAR_PERMISSION = 2
+    }
+}
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedAttribute"
+    android:initialLayout="@layout/widget_medium"
+    android:previewImage="@drawable/widget_preview"
+    android:minWidth="250dp" android:minHeight="250dp"
+    android:minResizeWidth="110dp" android:minResizeHeight="110dp"
+    android:targetCellWidth="4" android:targetCellHeight="4"
+    android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen"
+    android:widgetFeatures="reconfigurable"
+    android:configure="info.zhuoyin.calendarwidget.SettingsActivity"
+    android:description="@string/widget_description"
+    android:updatePeriodMillis="1800000" />
+Starting a Gradle Daemon, 1 stopped Daemon could not be reused, use --status for details
+
+exec
+/bin/zsh -lc "adb shell dumpsys appwidget | sed -n '/info.zhuoyin.calendarwidget/,+18p'
+cat /Users/zyin/dev/calendar_widget_verify/widget-prefs-final.xml
+cat /Users/zyin/dev/calendar_widget_verify/calendar-activity.txt | head -10
+tail -12 /Users/zyin/dev/calendar_widget_verify_r2/build.log" in /Users/zyin/dev
+ succeeded in 0ms:
+  [447] provider ProviderId{uid:10522, app:10522, cmp:ComponentInfo{info.zhuoyin.calendarwidget/info.zhuoyin.calendarwidget.MonthWidget}, profile:UserHandle{0}}
+    min=(64001x66561)   minResize=(46081x40961) updatePeriodMillis=0 resizeMode=3 widgetCategory=1 autoAdvanceViewId=-1 initialLayout=#7f050004 initialKeyguardLayout=#0   zombie=false
+    masked locked=false quiet=false superLocked=false suspendedPkg=false stoppedPkg=false
+ 
+Widgets:
+  [0] id=42
+    host=HostId{user:0, app:10161, hostId:1025, pkg:com.sec.android.app.launcher}
+    provider=ProviderId{uid:10510, app:10510, cmp:ComponentInfo{slide.widgetFrenzy/slide.widgetFrenzy.WidgetProvider2x2}, profile:UserHandle{0}}
+    host.callbacks=com.android.internal.appwidget.IAppWidgetHost$Stub$Proxy@b3c9452
+    views=android.widget.RemoteViews@161806a
+    options=Bundle[{hsResizeRatio=0.6666667, appWidgetMaxHeight=234, semAppWidgetRowSpan=2, appWidgetCategory=1, semAppWidgetColumnSpan=2, hsMode=HomeOnly, appWidgetMaxWidth=272, hsHomeGrid=Supplier{VAL_PARCELABLE@332+68}, appWidgetMinHeight=234, appWidgetDisplayId=0, semAppWidgetUnitHeights=[], semWidgetSize=8, semDisplayDensity=2.625, semWidgetSizes=[], semWidgetStyle=1, darkModeStatus=32, hsIconLabelEnabled=true, hsForcedOrientation=0, semIsWallpaperBlurSupported=true, semFontScale=1.08, appWidgetMinWidth=272, semHostType=1, hsWidgetLabelEnabled=false, hsCurrentOrientation=1, semShapeRadius=24.0, appWidgetSizes=[272.0x234.28572]}]
+  [1] id=34
+    host=HostId{user:0, app:10161, hostId:1025, pkg:com.sec.android.app.launcher}
+    provider=ProviderId{uid:10504, app:10504, cmp:ComponentInfo{com.github.premnirmal.tickerwidget/com.github.premnirmal.ticker.widget.StockWidget}, profile:UserHandle{0}}
+    host.callbacks=com.android.internal.appwidget.IAppWidgetHost$Stub$Proxy@b3c9452
+    views=android.widget.RemoteViews@7a0295b
+    options=Bundle[{hsResizeRatio=0.6666667, appWidgetMaxHeight=234, semAppWidgetRowSpan=2, appWidgetCategory=1, semAppWidgetColumnSpan=2, hsMode=HomeOnly, appWidgetMaxWidth=272, hsHomeGrid=Supplier{VAL_PARCELABLE@332+68}, appWidgetMinHeight=234, appWidgetDisplayId=0, semAppWidgetUnitHeights=[], semWidgetSize=8, semDisplayDensity=2.625, semWidgetSizes=[], semWidgetStyle=1, darkModeStatus=32, hsIconLabelEnabled=true, hsForcedOrientation=0, semIsWallpaperBlurSupported=true, semFontScale=1.08, appWidgetMinWidth=272, semHostType=1, hsWidgetLabelEnabled=false, hsCurrentOrientation=1, semShapeRadius=24.0, appWidgetSizes=[272.0x234.28572]}]
+  [2] id=32
+    host=HostId{user:0, app:10161, hostId:1025, pkg:com.sec.android.app.launcher}
+    provider=ProviderId{uid:10522, app:10522, cmp:ComponentInfo{info.zhuoyin.calendarwidget/info.zhuoyin.calendarwidget.MonthWidget}, profile:UserHandle{0}}
+    host.callbacks=com.android.internal.appwidget.IAppWidgetHost$Stub$Proxy@b3c9452
+    views=android.widget.RemoteViews@fb40309
+    options=Bundle[{hsResizeRatio=0.6666667, appWidgetMaxHeight=366, semAppWidgetRowSpan=3, appWidgetCategory=1, semAppWidgetColumnSpan=3, hsMode=HomeOnly, appWidgetMaxWidth=433, hsHomeGrid=Supplier{VAL_PARCELABLE@332+68}, appWidgetMinHeight=366, appWidgetDisplayId=0, semAppWidgetUnitHeights=[], semWidgetSize=8, semDisplayDensity=2.625, semWidgetSizes=[], semWidgetStyle=1, darkModeStatus=32, hsIconLabelEnabled=true, hsForcedOrientation=0, semIsWallpaperBlurSupported=true, semFontScale=1.08, appWidgetMinWidth=433, semHostType=1, hsWidgetLabelEnabled=false, hsCurrentOrientation=1, semShapeRadius=24.0, appWidgetSizes=[433.7143x366.2857]}]
+ 
+Hosts:
+  [0] hostId=HostId{user:0, app:10161, hostId:1024, pkg:com.sec.android.app.launcher}
+    callbacks=null
+    widgets.size=6 zombie=false
+  [1] hostId=HostId{user:0, app:10161, hostId:1025, pkg:com.sec.android.app.launcher}
+    callbacks=com.android.internal.appwidget.IAppWidgetHost$Stub$Proxy@b3c9452
+    widgets.size=7 zombie=false
+  [2] hostId=HostId{user:0, app:10055, hostId:2184, pkg:com.android.systemui}
+    callbacks=com.android.internal.appwidget.IAppWidgetHost$Stub$Proxy@96422a7
+    widgets.size=0 zombie=false
+  [3] hostId=HostId{user:0, app:1000, hostId:2304, pkg:com.samsung.android.app.dressroom}
+    callbacks=null
+    widgets.size=0 zombie=false
+  [4] hostId=HostId{user:0, app:10055, hostId:2304, pkg:com.android.systemui}
+  [12-05 15:33:56.027] getInstalledProvidersForProfiles 10522 info.zhuoyin.calendarwidget t:0 r:0
+  [12-05 15:34:51.886] getInstalledProvidersForProfiles 10142 com.android.settings.intelligence t:0 r:0
+  [12-05 15:47:21.771] getInstalledProvidersForProfiles 10161 com.facebook.appmanager t:0 r:0
+  [12-05 15:47:21.773] getInstalledProvidersForProfiles 10055 com.facebook.appmanager t:0 r:0
+  [12-05 15:49:48.655] getInstalledProvidersForProfiles 10388 app.komikku t:0 r:0
+  [12-05 15:55:05.240] getInstalledProvidersForProfiles 10372 null t:1 r:0
+  [12-05 16:23:36.006] getInstalledProvidersForProfiles 10371 com.xingin.xhs t:0 r:0
+  [12-05 16:23:41.222] getInstalledProvidersForProfiles 10371 com.xingin.xhs t:0 r:0
+  [12-05 16:23:46.985] getInstalledProvidersForProfiles 10412 com.teslamotors.tesla t:0 r:0
+  [12-05 16:23:58.703] getInstalledProvidersForProfiles 10055 com.xingin.xhs t:67 r:66
+  [12-05 16:23:58.782] getInstalledProvidersForProfiles 10055 com.xingin.xhs t:0 r:0
+  [12-05 16:23:59.636] getInstalledProvidersForProfiles 10161 com.xingin.xhs t:0 r:0
+  [12-05 16:24:24.053] getInstalledProvidersForProfiles 10055 com.xingin.xhs t:20 r:20
+  [12-05 16:24:24.156] getInstalledProvidersForProfiles 10055 com.xingin.xhs t:0 r:0
+  [12-05 16:24:24.293] getInstalledProvidersForProfiles 10161 com.xingin.xhs t:0 r:0
+  [12-05 16:24:32.899] getInstalledProvidersForProfiles 10371 com.xingin.xhs t:0 r:0
+  [12-05 16:30:05.592] getInstalledProvidersForProfiles 10161 null t:1 r:0
+  [12-05 16:30:05.623] getInstalledProvidersForProfiles 10161 null t:1 r:0
+  [12-05 16:30:05.627] getInstalledProvidersForProfiles 10161 null t:0 r:0
+  [12-05 15:27:58.880] getInstalledProvidersForProfiles 10055 info.zhuoyin.calendarwidget t:0 r:0
+  [12-05 15:27:58.882] getInstalledProvidersForProfiles 10161 null t:1 r:0
+  [12-05 15:27:58.965] getInstalledProvidersForProfiles 10161 null t:6 r:5
+  [12-05 15:27:58.981] getInstalledProvidersForProfiles 10055 info.zhuoyin.calendarwidget t:0 r:0
+  [12-05 15:27:59.001] getInstalledProvidersForProfiles 10279 com.android.vending t:0 r:0
+  [12-05 15:27:59.027] getInstalledProvidersForProfiles 10161 null t:0 r:0
+  [12-05 15:27:59.129] getInstalledProvidersForProfiles 10522 info.zhuoyin.calendarwidget t:0 r:0
+  [12-05 15:27:59.696] getInstalledProvidersForProfiles 10161 info.zhuoyin.calendarwidget t:0 r:0
+  [12-05 15:27:59.714] getInstalledProvidersForProfiles 10161 info.zhuoyin.calendarwidget t:0 r:0
+  [12-05 15:27:59.759] getInstalledProvidersForProfiles 10055 com.samsung.android.app.routines t:0 r:0
+  [12-05 15:28:39.544] getInstalledProvidersForProfiles 10161 null t:1 r:0
+  [12-05 15:28:39.569] getInstalledProvidersForProfiles 10161 null t:0 r:0
+  [12-05 15:28:39.592] getInstalledProvidersForProfiles 10161 null t:1 r:0
+  [12-05 15:28:39.592] getInstalledProvidersForProfiles 10161 null t:1 r:0
+  [12-05 15:28:39.611] getInstalledProvidersForProfiles 10161 null t:0 r:0
+  [12-05 15:28:39.612] getInstalledProvidersForProfiles 10161 null t:0 r:0
+  [12-05 15:30:06.360] getInstalledProvidersForProfiles 10522 info.zhuoyin.calendarwidget t:1 r:0
+  [12-05 15:30:06.446] getInstalledProvidersForProfiles 10522 info.zhuoyin.calendarwidget t:0 r:0
+  [12-05 15:30:45.015] getInstalledProvidersForProfiles 10282 com.google.android.googlequicksearchbox t:0 r:0
+  [12-05 15:31:17.390] getInstalledProvidersForProfiles 10522 info.zhuoyin.calendarwidget t:0 r:0
+  [12-05 15:31:30.339] getInstalledProvidersForProfiles 10522 info.zhuoyin.calendarwidget t:0 r:0
+  [12-05 15:31:58.922] getInstalledProvidersForProfiles 10127 com.sec.android.app.camera t:32 r:9
+  [12-05 15:31:59.659] getInstalledProvidersForProfiles 10355 null t:231 r:553
+  [12-05 15:31:59.659] getInstalledProvidersForProfiles 10089 com.samsung.android.widget.pictureframe t:232 r:0
+  [12-05 15:32:00.098] getInstalledProvidersForProfiles 10161 org.fcitx.fcitx5.android t:1 r:0
+  [12-05 15:32:00.331] getInstalledProvidersForProfiles 10069 com.samsung.accessory.budsunitemgr t:1 r:0
+  [12-05 15:32:00.332] getInstalledProvidersForProfiles 10055 org.fcitx.fcitx5.android t:0 r:0
+  [12-05 15:32:02.110] getInstalledProvidersForProfiles 10161 com.sec.android.app.launcher t:0 r:0
+  [12-05 15:32:02.609] getInstalledProvidersForProfiles 10161 null t:1 r:0
+  [12-05 15:32:02.737] getInstalledProvidersForProfiles 10161 null t:3 r:0
+  [12-05 15:32:03.869] getInstalledProvidersForProfiles 10283 com.google.android.apps.bard t:0 r:0
+ 
+AppWidget alarm history:
+  [12-05 15:31:58.873] add =Provider{ProviderId{uid:10504, app:10504, cmp:ComponentInfo{com.github.premnirmal.tickerwidget/com.github.premnirmal.ticker.widget.StockWidget}, profile:UserHandle{0}}}
+  [12-05 15:32:57.694] add =Provider{ProviderId{uid:10510, app:10510, cmp:ComponentInfo{slide.widgetFrenzy/slide.widgetFrenzy.WidgetProvider2x2}, profile:UserHandle{0}}}
+  [12-05 15:32:57.726] add =Provider{ProviderId{uid:10355, app:10355, cmp:ComponentInfo{com.sec.android.app.clockpackage/com.sec.android.widgetapp.analogclock.AnalogClockIntegratedWidgetProvider}, profile:UserHandle{0}}}
+  [12-05 15:32:57.736] add =Provider{ProviderId{uid:10504, app:10504, cmp:ComponentInfo{com.github.premnirmal.tickerwidget/com.github.premnirmal.ticker.widget.StockWidget}, profile:UserHandle{0}}}
+  [12-01 22:57:55.240] add =Provider{ProviderId{uid:10355, app:10355, cmp:ComponentInfo{com.sec.android.app.clockpackage/com.sec.android.widgetapp.analogclock.AnalogClockIntegratedWidgetProvider}, profile:UserHandle{0}}}
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="defaultWeek">SUNDAY</string>
+    <long name="fixElapsed" value="2579173295064516" />
+    <int name="fixBoot" value="10" />
+    <string name="week.44">SUNDAY</string>
+    <long name="latitude" value="4628624306266085184" />
+    <long name="longitude" value="4637651242968405592" />
+</map>
+    topResumedActivity=ActivityRecord{109010982 u0 com.google.android.calendar/.allinone.AllInOneCalendarActivity t3899}
+> Task :app:mergeDebugNativeLibs NO-SOURCE
+> Task :app:stripDebugDebugSymbols NO-SOURCE
+> Task :app:validateSigningDebug
+> Task :app:writeDebugAppMetadata
+> Task :app:writeDebugSigningConfigVersions
+> Task :app:preDebugAndroidTestBuild SKIPPED
+> Task :app:generateDebugAndroidTestResValues
+> Task :app:extractProguardFiles
+> Task :app:processDebugResources
+> Task :app:packageDebugUnitTestForUnitTest
+> Task :app:generateDebugUnitTestConfig
+> Task :app:mergeExtDexDebug
+
+codex
+The fresh copy matches the requested commit, with no excluded cache or build directories present before the build. Build, tests, and lint are running. I’m checking One UI’s reported row and column spans so the size results reflect the real launcher grid.
+
+exec
+/bin/zsh -lc "adb shell dumpsys appwidget | python3 -c 'import sys; s=sys.stdin.read(); s=s.split(\"Widgets:\",1)[1].split(\"Hosts:\",1)[0]; print(\"\\n\".join(b for b in s.split(\"  [\") if \"info.zhuoyin.calendarwidget\" in b))'
+tail -8 /Users/zyin/dev/calendar_widget_verify_r2/build.log" in /Users/zyin/dev
+ succeeded in 0ms:
+14] id=44
+    host=HostId{user:0, app:10161, hostId:1025, pkg:com.sec.android.app.launcher}
+    provider=ProviderId{uid:10522, app:10522, cmp:ComponentInfo{info.zhuoyin.calendarwidget/info.zhuoyin.calendarwidget.MonthWidget}, profile:UserHandle{0}}
+    host.callbacks=com.android.internal.appwidget.IAppWidgetHost$Stub$Proxy@b3c9452
+    views=android.widget.RemoteViews@fb40309
+    options=Bundle[{hsResizeRatio=0.6666667, appWidgetMaxHeight=366, semAppWidgetRowSpan=3, appWidgetCategory=1, semAppWidgetColumnSpan=3, hsMode=HomeOnly, appWidgetMaxWidth=433, hsHomeGrid=Supplier{VAL_PARCELABLE@332+68}, appWidgetMinHeight=366, appWidgetDisplayId=0, semAppWidgetUnitHeights=[], semWidgetSize=8, semDisplayDensity=2.625, semWidgetSizes=[], semWidgetStyle=1, darkModeStatus=32, hsIconLabelEnabled=true, hsForcedOrientation=0, semIsWallpaperBlurSupported=true, semFontScale=1.08, appWidgetMinWidth=433, semHostType=1, hsWidgetLabelEnabled=false, hsCurrentOrientation=1, semShapeRadius=24.0, appWidgetSizes=[433.7143x366.2857]}]
+ 
+
+> Task :app:packageDebugUnitTestForUnitTest
+> Task :app:generateDebugUnitTestConfig
+> Task :app:mergeExtDexDebug
+> Task :app:compileDebugKotlin
+> Task :app:compileDebugJavaWithJavac NO-SOURCE
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:processDebugJavaRes
+
+exec
+/bin/zsh -lc 'cat app/src/main/java/info/zhuoyin/calendarwidget/MonthWidget.kt | head -100
+cat app/src/main/java/info/zhuoyin/calendarwidget/AgendaViews.kt | head -130
+tail -8 /Users/zyin/dev/calendar_widget_verify_r2/build.log' in /Users/zyin/dev/calendar_widget
+ succeeded in 0ms:
+package info.zhuoyin.calendarwidget
+
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.location.Location
+import android.location.LocationManager
+import android.os.Bundle
+import info.zhuoyin.calendarwidget.core.AgendaDay
+import info.zhuoyin.calendarwidget.core.WeekStart
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.concurrent.Executors
+
+class MonthWidget : AppWidgetProvider() {
+    override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
+        update(context, appWidgetIds, goAsync())
+        schedule(context)
+        WidgetLocation.subscribe(context)
+    }
+
+    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) {
+        update(context, intArrayOf(id), goAsync())
+    }
+
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        val editor = preferences(context).edit()
+        appWidgetIds.forEach { editor.remove("week.$it") }
+        editor.apply()
+    }
+
+    override fun onDisabled(context: Context) {
+        context.getSystemService(AlarmManager::class.java).cancel(alarmIntent(context))
+        WidgetLocation.unsubscribe(context)
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            LOCATION -> {
+                @Suppress("DEPRECATION")
+                val fix = intent.getParcelableExtra<Location>(LocationManager.KEY_LOCATION_CHANGED)
+                if (fix != null && WidgetLocation.store(context, fix)) update(context, pending = goAsync())
+            }
+            MIDNIGHT, Intent.ACTION_DATE_CHANGED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED,
+            Intent.ACTION_LOCALE_CHANGED, Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
+                val ids = ids(context)
+                if (ids.isNotEmpty()) onUpdate(context, AppWidgetManager.getInstance(context), ids)
+            }
+            else -> super.onReceive(context, intent)
+        }
+    }
+
+    companion object {
+        private const val MIDNIGHT = "info.zhuoyin.calendarwidget.MIDNIGHT"
+        const val LOCATION = "info.zhuoyin.calendarwidget.LOCATION"
+
+        fun preferences(context: Context) = context.getSharedPreferences("widget", Context.MODE_PRIVATE)
+        fun ids(context: Context): IntArray = AppWidgetManager.getInstance(context)
+            .getAppWidgetIds(ComponentName(context, MonthWidget::class.java))
+
+        fun weekStart(context: Context, id: Int): WeekStart {
+            val prefs = preferences(context)
+            val name = prefs.getString("week.$id", prefs.getString("defaultWeek", WeekStart.SUNDAY.name))
+            return WeekStart.entries.find { it.name == name } ?: WeekStart.SUNDAY
+        }
+
+        private val updates = Executors.newSingleThreadExecutor()
+
+        fun update(context: Context, ids: IntArray = ids(context), pending: PendingResult? = null) {
+            val app = context.applicationContext
+            updates.execute {
+                try {
+                    render(app, ids)
+                } finally {
+                    pending?.finish()
+                }
+            }
+        }
+
+        private fun render(context: Context, ids: IntArray) {
+            val manager = AppWidgetManager.getInstance(context)
+            val zone = ZoneId.systemDefault()
+            val today = LocalDate.now(zone)
+            val location = WidgetLocation.latest(context)
+            val agenda = lazy { DeviceAgenda.read(context, AgendaDay(today, zone)) }
+            for (id in ids) {
+                val views = WidgetViews(context, id, today, zone, weekStart(context, id), location, agenda)
+                manager.updateAppWidget(id, views.forOptions(manager.getAppWidgetOptions(id)))
+            }
+        }
+
+        private fun alarmIntent(context: Context) = PendingIntent.getBroadcast(context, 0,
+            Intent(context, MonthWidget::class.java).setAction(MIDNIGHT), PendingIntent.FLAG_IMMUTABLE)
+
+        fun schedule(context: Context) {
+            val zone = ZoneId.systemDefault()
+package info.zhuoyin.calendarwidget
+
+import android.app.PendingIntent
+import android.content.ContentUris
+import android.content.Context
+import android.content.Intent
+import android.provider.CalendarContract
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.util.TypedValue.COMPLEX_UNIT_DIP
+import android.view.View
+import android.widget.RemoteViews
+import info.zhuoyin.calendarwidget.core.AgendaItem
+import info.zhuoyin.calendarwidget.core.AgendaPage
+import info.zhuoyin.calendarwidget.core.AgendaTime
+import java.text.DateFormat
+import java.time.LocalDate
+import java.time.format.TextStyle
+import java.util.Date
+import kotlin.math.roundToInt
+
+internal class AgendaViews(private val context: Context, private val clock: DateFormat) {
+    private fun px(dp: Float) = (dp * context.resources.displayMetrics.density).roundToInt()
+    private fun RemoteViews.textSize(id: Int, size: Float) = setTextViewTextSize(id, COMPLEX_UNIT_DIP, size)
+    private fun RemoteViews.show(id: Int, visible: Boolean) =
+        setViewVisibility(id, if (visible) View.VISIBLE else View.GONE)
+
+    fun bind(view: RemoteViews, split: SplitLayout, day: LocalDate, lunar: String, agendaWidth: Float,
+        height: Float, padTop: Int, agenda: DeviceAgenda) = with(view) {
+        val locale = context.resources.configuration.locales[0]
+        val weekday = day.dayOfWeek.getDisplayName(TextStyle.SHORT, locale).uppercase(locale)
+        val date = SpannableString("$weekday ${day.dayOfMonth}").apply {
+            setSpan(ForegroundColorSpan(context.getColor(R.color.cw_today_bg)), 0, weekday.length,
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        setTextViewText(R.id.agenda_date, date)
+        textSize(R.id.agenda_date, split.dateText)
+        val header = px(split.header.toFloat())
+        setInt(R.id.agenda_date, "setHeight", header)
+        setViewPadding(R.id.agenda_header, 0, 0, 0, px(split.gap))
+        setTextViewText(R.id.agenda_lunar, lunar)
+        textSize(R.id.agenda_lunar, split.lunarText)
+        show(R.id.agenda_lunar, agendaWidth >= 110)
+        val tap = when (agenda) {
+            DeviceAgenda.PermissionNeeded -> Intent(context, SettingsActivity::class.java)
+                .setAction(SettingsActivity.REQUEST_CALENDAR).putExtra(SettingsActivity.REQUEST_CALENDAR, true)
+            DeviceAgenda.NoCalendars -> Intent(context, OpenCalendarActivity::class.java)
+                .setAction(OpenCalendarActivity.ADD_CALENDAR)
+            else -> Intent(context, OpenCalendarActivity::class.java).setAction(OpenCalendarActivity.TODAY)
+        }
+        setOnClickPendingIntent(R.id.agenda_pane, pending(tap))
+        removeAllViews(R.id.agenda_rows)
+        val items = (agenda as? DeviceAgenda.Events)?.items.orEmpty()
+        show(R.id.agenda_empty, items.isEmpty())
+        val listHeight = px(height) - px(padTop.toFloat()) - px(split.padBottom.toFloat()) - header - px(split.gap)
+        val page = AgendaPage.fit(items.size, listHeight, px(split.rowHeight.toFloat()), px(split.moreHeight.toFloat()))
+        items.take(page.shown).forEach { addView(R.id.agenda_rows, row(it, split)) }
+        show(R.id.agenda_more, page.more > 0)
+        if (page.more > 0) {
+            setTextViewText(R.id.agenda_more, context.resources.getQuantityString(R.plurals.agenda_more, page.more, page.more))
+            textSize(R.id.agenda_more, split.moreText)
+            setInt(R.id.agenda_more, "setHeight", px(split.moreHeight.toFloat()))
+            setViewPadding(R.id.agenda_more, px(split.timeInset), 0, 0, 0)
+        }
+        if (items.isEmpty()) bindEmpty(view, split, agenda)
+    }
+
+    private fun bindEmpty(view: RemoteViews, split: SplitLayout, agenda: DeviceAgenda) = with(view) {
+        val primary = when (agenda) {
+            DeviceAgenda.PermissionNeeded -> R.string.agenda_permission
+            DeviceAgenda.NoCalendars -> R.string.agenda_no_calendars
+            DeviceAgenda.Unavailable -> R.string.agenda_unavailable
+            is DeviceAgenda.Events -> R.string.agenda_empty
+        }
+        val hint = when (agenda) {
+            DeviceAgenda.PermissionNeeded -> R.string.agenda_off
+            DeviceAgenda.NoCalendars -> R.string.agenda_sync
+            else -> null
+        }
+        setTextViewText(R.id.agenda_primary, context.getString(primary))
+        setTextColor(R.id.agenda_primary, context.getColor(if (agenda is DeviceAgenda.Events) R.color.cw_lunar else R.color.cw_text))
+        textSize(R.id.agenda_primary, split.primaryText)
+        setViewPadding(R.id.agenda_empty, 0, 0, 0, px(split.header / 2f))
+        show(R.id.agenda_secondary, hint != null)
+        if (hint != null) {
+            setTextViewText(R.id.agenda_secondary, context.getString(hint))
+            textSize(R.id.agenda_secondary, split.secondaryText)
+        }
+        show(R.id.agenda_chip, agenda == DeviceAgenda.PermissionNeeded)
+        textSize(R.id.agenda_chip, split.chipText)
+        setInt(R.id.agenda_chip, "setHeight", px(split.chipHeight.toFloat()))
+        val inset = px(split.chipHeight / 2f)
+        setViewPadding(R.id.agenda_chip, inset, 0, inset, 0)
+    }
+
+    private fun row(item: AgendaItem, split: SplitLayout) = RemoteViews(context.packageName, split.row).apply {
+        val event = item.event
+        val time = when (item.time) {
+            AgendaTime.ALL_DAY -> context.getString(R.string.agenda_all_day)
+            AgendaTime.ENDS_TODAY -> "–" + clock.format(Date(event.end))
+            AgendaTime.STARTS_TODAY -> clock.format(Date(event.begin))
+        }
+        val grey = context.getColor(R.color.cw_lunar)
+        val white = context.getColor(R.color.cw_text)
+        setInt(R.id.event_pip, "setColorFilter", (event.color ?: grey) or android.graphics.Color.BLACK)
+        setTextViewText(R.id.event_time, time)
+        setTextColor(R.id.event_time, if (item.time == AgendaTime.ALL_DAY) grey else white)
+        setTextViewText(R.id.event_title, event.title.take(256).ifBlank { context.getString(R.string.agenda_no_title) })
+        setTextColor(R.id.event_title, if (event.title.isBlank()) grey else white)
+        if (split == SplitLayout.SMALL) {
+            val uri = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, event.id)
+            val intent = Intent(context, OpenCalendarActivity::class.java)
+                .setData(uri.buildUpon().appendQueryParameter("instance", event.begin.toString()).build())
+                .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, event.begin)
+                .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, event.end)
+            setOnClickPendingIntent(R.id.event_row, pending(intent))
+        }
+    }
+
+    private fun pending(intent: Intent) = PendingIntent.getActivity(context, 0, intent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+}
+> Task :app:packageDebugUnitTestForUnitTest
+> Task :app:generateDebugUnitTestConfig
+> Task :app:mergeExtDexDebug
+> Task :app:compileDebugKotlin
+> Task :app:compileDebugJavaWithJavac NO-SOURCE
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:processDebugJavaRes
+
+exec
+/bin/zsh -lc "adb shell wm size
+adb shell wm density
+adb shell dumpsys package info.zhuoyin.calendarwidget | rg 'READ_CALENDAR|versionName|versionCode'
+tail -12 /Users/zyin/dev/calendar_widget_verify_r2/build.log" in /Users/zyin/dev
+ succeeded in 9051ms:
+Physical size: 1248x1972
+Physical density: 420
+    versionCode=1 minSdk=26 targetSdk=35
+    versionName=1.0
+> Task :app:generateDebugAndroidTestResValues
+> Task :app:extractProguardFiles
+> Task :app:processDebugResources
+> Task :app:packageDebugUnitTestForUnitTest
+> Task :app:generateDebugUnitTestConfig
+> Task :app:mergeExtDexDebug
+> Task :app:compileDebugKotlin
+> Task :app:compileDebugJavaWithJavac NO-SOURCE
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:processDebugJavaRes
+> Task :app:compileDebugUnitTestKotlin
+
+exec
+/bin/zsh -lc 'adb shell input tap 1050 1100
+adb shell input swipe 450 450 450 450 1100
+adb exec-out screencap -p -d 4630947123231501204 > /Users/zyin/dev/calendar_widget_verify_r2/outer-resize-menu.png
+tail -10 /Users/zyin/dev/calendar_widget_verify_r2/build.log' in /Users/zyin/dev
+ succeeded in 1901ms:
+> Task :app:processDebugResources
+> Task :app:packageDebugUnitTestForUnitTest
+> Task :app:generateDebugUnitTestConfig
+> Task :app:mergeExtDexDebug
+> Task :app:compileDebugKotlin
+> Task :app:compileDebugJavaWithJavac NO-SOURCE
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:processDebugJavaRes
+> Task :app:compileDebugUnitTestKotlin
+
+exec
+/bin/zsh -lc "tail -15 /Users/zyin/dev/calendar_widget_verify_r2/build.log
+ps -axo pid,etime,%cpu,command | rg 'GradleDaemon|GradleWorker|KotlinCompileDaemon' | cut -c 1-240" in /Users/zyin/dev
+ succeeded in 0ms:
+> Task :app:writeDebugAppMetadata
+> Task :app:writeDebugSigningConfigVersions
+> Task :app:preDebugAndroidTestBuild SKIPPED
+> Task :app:generateDebugAndroidTestResValues
+> Task :app:extractProguardFiles
+> Task :app:processDebugResources
+> Task :app:packageDebugUnitTestForUnitTest
+> Task :app:generateDebugUnitTestConfig
+> Task :app:mergeExtDexDebug
+> Task :app:compileDebugKotlin
+> Task :app:compileDebugJavaWithJavac NO-SOURCE
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:processDebugJavaRes
+> Task :app:compileDebugUnitTestKotlin
+19039       01:11   2.6 /opt/homebrew/Cellar/openjdk@17/17.0.21.1/libexec/openjdk.jdk/Contents/Home/bin/java --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.lang.invoke=ALL-UNNAMED --add-opens=java.base/java.util=ALL-
+19058       01:01   0.1 /opt/homebrew/Cellar/openjdk@17/17.0.21.1/libexec/openjdk.jdk/Contents/Home/bin/java -cp /Users/zyin/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-compiler-embeddable/2.1.20/4ef56b3316798316bfac7a0ae
+19152       00:00   0.0 /bin/zsh -c tail -15 /Users/zyin/dev/calendar_widget_verify_r2/build.log\012ps -axo pid,etime,%cpu,command | rg 'GradleDaemon|GradleWorker|KotlinCompileDaemon' | cut -c 1-240
+19155       00:00   0.0 rg GradleDaemon|GradleWorker|KotlinCompileDaemon
+
+exec
+/bin/zsh -lc 'adb shell input tap 1040 1300
+adb shell input swipe 880 500 1150 500 800
+adb shell input swipe 620 845 620 1075 800
+adb shell input tap 1050 1400
+adb exec-out screencap -p -d 4630947123231501204 > /Users/zyin/dev/calendar_widget_verify_r2/outer-placement-preinstall.png
+tail -10 /Users/zyin/dev/calendar_widget_verify_r2/build.log' in /Users/zyin/dev
+ succeeded in 2472ms:
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:processDebugJavaRes
+> Task :app:compileDebugUnitTestKotlin
+> Task :app:dexBuilderDebug
+> Task :app:mergeDebugGlobalSynthetics
+> Task :app:mergeProjectDexDebug
+> Task :app:mergeDebugJavaResource
+> Task :app:generateDebugAndroidTestLintModel
+> Task :app:generateDebugLintReportModel
+
+exec
+/bin/zsh -lc 'adb shell input swipe 450 450 450 450 1000
+adb shell input swipe 880 500 1150 500 1000
+adb exec-out screencap -p -d 4630947123231501204 > /Users/zyin/dev/calendar_widget_verify_r2/resize-probe.png
+tail -8 /Users/zyin/dev/calendar_widget_verify_r2/build.log' in /Users/zyin/dev
+ succeeded in 2827ms:
+> Task :app:processDebugJavaRes
+> Task :app:compileDebugUnitTestKotlin
+> Task :app:dexBuilderDebug
+> Task :app:mergeDebugGlobalSynthetics
+> Task :app:mergeProjectDexDebug
+> Task :app:mergeDebugJavaResource
+> Task :app:generateDebugAndroidTestLintModel
+> Task :app:generateDebugLintReportModel
+
+exec
+/bin/zsh -lc 'adb shell input swipe 620 847 620 1080 900
+tail -10 /Users/zyin/dev/calendar_widget_verify_r2/build.log
+ls app/build/outputs/apk/debug/' in /Users/zyin/dev/calendar_widget
+ succeeded in 845ms:
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:processDebugJavaRes
+> Task :app:compileDebugUnitTestKotlin
+> Task :app:dexBuilderDebug
+> Task :app:mergeDebugGlobalSynthetics
+> Task :app:mergeProjectDexDebug
+> Task :app:mergeDebugJavaResource
+> Task :app:generateDebugAndroidTestLintModel
+> Task :app:generateDebugLintReportModel
+app-debug.apk
+
+codex
+The existing widget can be resized through adb gestures. Its initial placement was 3×3, so I’m adjusting it to the requested sizes and recording the launcher spans. The new build is still finishing; verification screenshots will be captured after installation.
+
+exec
+/bin/zsh -lc "tail -15 /Users/zyin/dev/calendar_widget_verify_r2/build.log
+ls -lh app/build/outputs/apk/debug/app-debug.apk
+adb shell dumpsys appwidget | python3 -c 'import sys; s=sys.stdin.read().split(\"Widgets:\",1)[1].split(\"Hosts:\",1)[0]; print(\"\\n\".join(b for b in s.split(\"  [\") if \"info.zhuoyin.calendarwidget\" in b))'" in /Users/zyin/dev/calendar_widget
+ succeeded in 1637ms:
+> Task :app:compileDebugJavaWithJavac NO-SOURCE
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:processDebugJavaRes
+> Task :app:compileDebugUnitTestKotlin
+> Task :app:dexBuilderDebug
+> Task :app:mergeDebugGlobalSynthetics
+> Task :app:mergeProjectDexDebug
+> Task :app:mergeDebugJavaResource
+> Task :app:generateDebugAndroidTestLintModel
+> Task :app:generateDebugLintReportModel
+> Task :app:packageDebug
+> Task :app:generateDebugUnitTestLintModel
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:processDebugUnitTestJavaRes
+-rw-r--r--@ 1 zyin  staff   964K Dec  5 16:34 app/build/outputs/apk/debug/app-debug.apk
+14] id=44
+    host=HostId{user:0, app:10161, hostId:1025, pkg:com.sec.android.app.launcher}
+    provider=ProviderId{uid:10522, app:10522, cmp:ComponentInfo{info.zhuoyin.calendarwidget/info.zhuoyin.calendarwidget.MonthWidget}, profile:UserHandle{0}}
+    host.callbacks=com.android.internal.appwidget.IAppWidgetHost$Stub$Proxy@b3c9452
+    views=android.widget.RemoteViews@7f31005
+    options=Bundle[{hsResizeRatio=0.6666667, appWidgetMaxHeight=498, semAppWidgetRowSpan=4, appWidgetCategory=1, semAppWidgetColumnSpan=4, hsMode=HomeOnly, appWidgetMaxWidth=595, hsHomeGrid=Supplier{VAL_PARCELABLE@332+68}, appWidgetMinHeight=498, appWidgetDisplayId=0, semAppWidgetUnitHeights=[], semWidgetSize=32, semDisplayDensity=2.625, semWidgetSizes=[], semWidgetStyle=1, darkModeStatus=32, hsIconLabelEnabled=true, hsForcedOrientation=0, semIsWallpaperBlurSupported=true, semFontScale=1.08, appWidgetMinWidth=595, semHostType=1, hsWidgetLabelEnabled=false, hsCurrentOrientation=1, semShapeRadius=24.0, appWidgetSizes=[595.4286x498.2857]}]
+ 
+
+
+exec
+/bin/zsh -lc "adb install -r app/build/outputs/apk/debug/app-debug.apk > /Users/zyin/dev/calendar_widget_verify_r2/install.log 2>&1
+cat /Users/zyin/dev/calendar_widget_verify_r2/install.log
+adb shell input tap 1050 1400
+adb shell dumpsys package info.zhuoyin.calendarwidget | rg 'READ_CALENDAR|lastUpdateTime'
+adb exec-out screencap -p -d 4630947123231501204 > /Users/zyin/dev/calendar_widget_verify_r2/outer-4x4.png" in /Users/zyin/dev/calendar_widget
+exec
+/bin/zsh -lc 'tail -15 /Users/zyin/dev/calendar_widget_verify_r2/build.log' in /Users/zyin/dev
+ succeeded in 0ms:
+> Task :app:compileDebugJavaWithJavac NO-SOURCE
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:processDebugJavaRes
+> Task :app:compileDebugUnitTestKotlin
+> Task :app:dexBuilderDebug
+> Task :app:mergeDebugGlobalSynthetics
+> Task :app:mergeProjectDexDebug
+> Task :app:mergeDebugJavaResource
+> Task :app:generateDebugAndroidTestLintModel
+> Task :app:generateDebugLintReportModel
+> Task :app:packageDebug
+> Task :app:generateDebugUnitTestLintModel
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:processDebugUnitTestJavaRes
+
+ succeeded in 16590ms:
+Performing Streamed Install
+Success
+    lastUpdateTime=2026-12-05 16:35:51
+      android.permission.READ_CALENDAR
+        android.permission.READ_CALENDAR: granted=false, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+
+exec
+/bin/zsh -lc "adb shell input swipe 500 500 500 500 1000
+adb shell input swipe 1160 600 615 600 900
+adb shell input swipe 350 1080 350 615 900
+adb shell input tap 1050 1400
+adb exec-out screencap -p -d 4630947123231501204 > /Users/zyin/dev/calendar_widget_verify_r2/outer-2x2.png
+adb shell dumpsys appwidget | python3 -c 'import sys; s=sys.stdin.read().split(\"Widgets:\",1)[1].split(\"Hosts:\",1)[0]; print(\"\\n\".join(b for b in s.split(\"  [\") if \"info.zhuoyin.calendarwidget\" in b))' > /Users/zyin/dev/calendar_widget_verify_r2/outer-2x2-options.txt
+tail -12 /Users/zyin/dev/calendar_widget_verify_r2/build.log" in /Users/zyin/dev
+ succeeded in 3880ms:
+> Task :app:compileDebugUnitTestKotlin
+> Task :app:dexBuilderDebug
+> Task :app:mergeDebugGlobalSynthetics
+> Task :app:mergeProjectDexDebug
+> Task :app:mergeDebugJavaResource
+> Task :app:generateDebugAndroidTestLintModel
+> Task :app:generateDebugLintReportModel
+> Task :app:packageDebug
+> Task :app:generateDebugUnitTestLintModel
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:processDebugUnitTestJavaRes
+> Task :app:testDebugUnitTest
+
+exec
+/bin/zsh -lc 'cat /Users/zyin/dev/calendar_widget_verify_r2/outer-2x2-options.txt
+mv /Users/zyin/dev/calendar_widget_verify_r2/outer-2x2.png /Users/zyin/dev/calendar_widget_verify_r2/outer-4x2-no-permission.png
+mv /Users/zyin/dev/calendar_widget_verify_r2/outer-2x2-options.txt /Users/zyin/dev/calendar_widget_verify_r2/outer-4x2-options.txt
+adb shell input swipe 500 400 500 400 1000
+adb exec-out screencap -p -d 4630947123231501204 > /Users/zyin/dev/calendar_widget_verify_r2/resize-probe2.png' in /Users/zyin/dev
+ succeeded in 1799ms:
+14] id=44
+    host=HostId{user:0, app:10161, hostId:1025, pkg:com.sec.android.app.launcher}
+    provider=ProviderId{uid:10522, app:10522, cmp:ComponentInfo{info.zhuoyin.calendarwidget/info.zhuoyin.calendarwidget.MonthWidget}, profile:UserHandle{0}}
+    host.callbacks=com.android.internal.appwidget.IAppWidgetHost$Stub$Proxy@b3c9452
+    views=android.widget.RemoteViews@e5cac75
+    options=Bundle[{hsResizeRatio=0.6666667, appWidgetMaxHeight=234, semAppWidgetRowSpan=2, appWidgetCategory=1, semAppWidgetColumnSpan=4, hsMode=HomeOnly, appWidgetMaxWidth=595, hsHomeGrid=Supplier{VAL_PARCELABLE@332+68}, appWidgetMinHeight=234, appWidgetDisplayId=0, semAppWidgetUnitHeights=[], semWidgetSize=16, semDisplayDensity=2.625, semWidgetSizes=[], semWidgetStyle=1, darkModeStatus=32, hsIconLabelEnabled=true, hsForcedOrientation=0, semIsWallpaperBlurSupported=true, semFontScale=1.08, appWidgetMinWidth=595, semHostType=1, hsWidgetLabelEnabled=false, hsCurrentOrientation=1, semShapeRadius=24.0, appWidgetSizes=[595.4286x234.28572]}]
+ 
+
+
+exec
+/bin/zsh -lc "adb shell input swipe 1165 390 610 390 1200
+adb shell input tap 1000 1400
+adb exec-out screencap -p -d 4630947123231501204 > /Users/zyin/dev/calendar_widget_verify_r2/outer-2x2.png
+adb shell dumpsys appwidget | python3 -c 'import sys; s=sys.stdin.read().split(\"Widgets:\",1)[1].split(\"Hosts:\",1)[0]; print(\"\\n\".join(b for b in s.split(\"  [\") if \"info.zhuoyin.calendarwidget\" in b))' > /Users/zyin/dev/calendar_widget_verify_r2/outer-2x2-options.txt
+tail -10 /Users/zyin/dev/calendar_widget_verify_r2/build.log" in /Users/zyin/dev
+ succeeded in 2184ms:
+> Task :app:mergeDebugGlobalSynthetics
+> Task :app:mergeProjectDexDebug
+> Task :app:mergeDebugJavaResource
+> Task :app:generateDebugAndroidTestLintModel
+> Task :app:generateDebugLintReportModel
+> Task :app:packageDebug
+> Task :app:generateDebugUnitTestLintModel
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:processDebugUnitTestJavaRes
+> Task :app:testDebugUnitTest
+
+exec
+/bin/zsh -lc "cat /Users/zyin/dev/calendar_widget_verify_r2/outer-2x2-options.txt
+adb shell input swipe 350 400 350 400 1000
+adb shell input swipe 350 617 350 1080 1000
+adb shell input tap 1000 1400
+adb exec-out screencap -p -d 4630947123231501204 > /Users/zyin/dev/calendar_widget_verify_r2/outer-2x4.png
+adb shell dumpsys appwidget | python3 -c 'import sys; s=sys.stdin.read().split(\"Widgets:\",1)[1].split(\"Hosts:\",1)[0]; print(\"\\n\".join(b for b in s.split(\"  [\") if \"info.zhuoyin.calendarwidget\" in b))' > /Users/zyin/dev/calendar_widget_verify_r2/outer-2x4-options.txt
+cat >> /Users/zyin/dev/calendar_widget_verify_r2/REPORT.md <<'EOF'
+
+## Installed build and outer display findings (in progress)
+- APK installed successfully using adb install -r; only info.zhuoyin.calendarwidget. READ_CALENDAR initially denied, verified before any grant.
+- Size notation throughout: columns × rows (width × height), confirmed using One UI semAppWidgetColumnSpan/RowSpan, not inferred from screenshot aspect ratio.
+- Outer 4×4: PASS, month-only. DEC, sunrise 07:05 / sunset 17:32, Su–Sa, weekend red, dim adjacent-month dates, today's 5 highlight, lunar dates all visible. Screenshot: "'`/Users/zyin/dev/calendar_widget_verify_r2/outer-4x4.png`.
+- Outer 4×2: SPLITS, month left / today pane right. One UI options 595.43×234.29 dp with hsResizeRatio 0.6666667. No-permission state PASS before granting access: primary prompt, access-off explanation, Allow access button. Screenshot: `/Users/zyin/dev/calendar_widget_verify_r2/outer-4x2-no-permission.png`; options: `/Users/zyin/dev/calendar_widget_verify_r2/outer-4x2-options.txt`.
+- Outer 2×2: PASS, complete five-week December calendar, no truncation. Lunar labels remain distinguishable in native screenshot, but very small and low contrast (particularly adjacent-month labels); physical-distance readability cannot be measured remotely. Screenshot: `/Users/zyin/dev/calendar_widget_verify_r2/outer-2x2.png`; options: `/Users/zyin/dev/calendar_widget_verify_r2/outer-2x2-options.txt`.
+EOF' in /Users/zyin/dev
+ succeeded in 196832ms:
+ succeeded in 2981ms:
+14] id=44
+    host=HostId{user:0, app:10161, hostId:1025, pkg:com.sec.android.app.launcher}
+    provider=ProviderId{uid:10522, app:10522, cmp:ComponentInfo{info.zhuoyin.calendarwidget/info.zhuoyin.calendarwidget.MonthWidget}, profile:UserHandle{0}}
+    host.callbacks=com.android.internal.appwidget.IAppWidgetHost$Stub$Proxy@b3c9452
+    views=android.widget.RemoteViews@7dd7246
+    options=Bundle[{hsResizeRatio=0.6666667, appWidgetMaxHeight=234, semAppWidgetRowSpan=2, appWidgetCategory=1, semAppWidgetColumnSpan=2, hsMode=HomeOnly, appWidgetMaxWidth=272, hsHomeGrid=Supplier{VAL_PARCELABLE@332+68}, appWidgetMinHeight=234, appWidgetDisplayId=0, semAppWidgetUnitHeights=[], semWidgetSize=8, semDisplayDensity=2.625, semWidgetSizes=[], semWidgetStyle=1, darkModeStatus=32, hsIconLabelEnabled=true, hsForcedOrientation=0, semIsWallpaperBlurSupported=true, semFontScale=1.08, appWidgetMinWidth=272, semHostType=1, hsWidgetLabelEnabled=false, hsCurrentOrientation=1, semShapeRadius=24.0, appWidgetSizes=[272.0x234.28572]}]
+ 
+
+
+codex
+On the outer display, 4×2 splits correctly; 2×4 stays month-only. The 2×2 calendar is complete, and its lunar labels are distinguishable in the screenshot, though very small. I’ve captured the no-permission state before granting calendar access.
+
+exec
+/bin/zsh -lc "tail -20 /Users/zyin/dev/calendar_widget_verify_r2/build.log
+python3 - <<'PY'
+from pathlib import Path
+import xml.etree.ElementTree as E
+files=list(Path('/Users/zyin/dev/calendar_widget/app/build/test-results/testDebugUnitTest').glob('TEST-*.xml'))
+totals={k:0 for k in ['tests','failures','errors','skipped']}
+for f in files:
+ r=E.parse(f).getroot()
+ for k in totals: totals[k]+=int(r.get(k,0))
+print(totals)
+PY
+cat app/build/reports/lint-results-debug.txt
+adb shell cmd device_state state 3
+adb shell input keyevent KEYCODE_HOME" in /Users/zyin/dev/calendar_widget
+ succeeded in 59ms:
+> Task :app:mergeDebugGlobalSynthetics
+> Task :app:mergeProjectDexDebug
+> Task :app:mergeDebugJavaResource
+> Task :app:generateDebugAndroidTestLintModel
+> Task :app:generateDebugLintReportModel
+> Task :app:packageDebug
+> Task :app:generateDebugUnitTestLintModel
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:processDebugUnitTestJavaRes
+> Task :app:testDebugUnitTest
+> Task :app:createDebugApkListingFileRedirect
+> Task :app:assembleDebug
+> Task :app:lintAnalyzeDebugAndroidTest
+> Task :app:lintAnalyzeDebugUnitTest
+> Task :app:lintAnalyzeDebug
+> Task :app:lintReportDebug
+> Task :app:lintDebug
+
+BUILD SUCCESSFUL in 3m 15s
+51 actionable tasks: 51 executed
+{'tests': 26, 'failures': 0, 'errors': 0, 'skipped': 0}
+No issues found.
+
+exec
+/bin/zsh -lc "adb exec-out screencap -p -d 4630947004648141459 > /Users/zyin/dev/calendar_widget_verify_r2/inner-initial.png
+cat >> /Users/zyin/dev/calendar_widget_verify_r2/REPORT.md <<'EOF'
+- Outer 2×4: month-only (does NOT split), all calendar content fits. Screenshot: "'`/Users/zyin/dev/calendar_widget_verify_r2/outer-2x4.png`; options: `/Users/zyin/dev/calendar_widget_verify_r2/outer-2x4-options.txt`.
+
+## Build verification — PASS
+- JDK 17; Android SDK platform 35 / build tools 35.0.0; only local SDK configuration written, no app source edits.
+- `./gradlew testDebugUnitTest assembleDebug lintDebug`: exit 0, BUILD SUCCESSFUL, 51 tasks executed, 3m15s.
+- XML test results: **26 tests, 0 failures, 0 errors, 0 skipped**.
+- lintDebug: **No issues found**.
+- Build log: `/Users/zyin/dev/calendar_widget_verify_r2/build.log`.
+- Install log: `/Users/zyin/dev/calendar_widget_verify_r2/install.log`.
+EOF' in /Users/zyin/dev
+ succeeded in 446ms:
+exec
+/bin/zsh -lc "adb shell cmd device_state state
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell wm size
+adb shell dumpsys display | rg 'mDisplayState=|DisplayDeviceInfo|mOverrideDisplayInfo' | head -10
+adb exec-out screencap -p -d 4630947004648141459 > /Users/zyin/dev/calendar_widget_verify_r2/inner-awake.png" in /Users/zyin/dev
+ succeeded in 1757ms:
+Committed state: DeviceState{identifier=3, name='OPENED', app_accessible=true, cancel_when_requester_not_on_top=false}
+----------------------
+Base state: DeviceState{identifier=0, name='CLOSED', app_accessible=true, cancel_when_requester_not_on_top=false}
+Override state: DeviceState{identifier=3, name='OPENED', app_accessible=true, cancel_when_requester_not_on_top=false}
+Physical size: 2448x1848
+  DisplayDeviceInfo{"内置屏幕": uniqueId="local:4630947004648141459", 2448 x 1848, modeId 1, renderFrameRate 60.00001, hasArrSupport true, frameRateCategoryRate FrameRateCategoryRate {normal=60.0, high=90.0}, supportedRefreshRates [120.00002, 80.000015, 60.00001, 48.000008, 40.000008, 34.28572, 30.000006, 26.666672, 24.000004, 21.818184, 20.000004], defaultModeId 1, userPreferredModeId -1, supportedModes [{id=1, parentModeId=-1, sfModeId=0, flags=, width=2448, height=1848, fps=120.00001, vsync=240.00005, alternativeRefreshRates=[], supportedHdrTypes=[2, 3, 4]}, {id=2, parentModeId=1, sfModeId=-1, flags=, FLAG_ARR_RENDER_RATE, width=2448, height=1848, fps=60.0, vsync=60.0, alternativeRefreshRates=[], supportedHdrTypes=[2, 3, 4]}], colorMode 0, supportedColorModes [0, 7, 9], hdrCapabilities HdrCapabilities{mSupportedHdrTypes=[2, 3, 4], mMaxLuminance=1351.0, mMaxAverageLuminance=1351.0, mMinLuminance=5.0E-4}, isForceSdr false, allmSupported false, gameContentTypeSupported false, density 420, 403.76105 x 404.64825 dpi, appVsyncOff 16666440, presDeadline 9333444, touch INTERNAL, rotation 0, type INTERNAL, address StablePhysical{id=4630947004648141459, port=147}, deviceProductInfo DeviceProductInfo{name=, manufacturerPnpId=QCM, productId=1, modelYear=null, manufactureDate=ManufactureDate{week=27, year=2006}, connectionToSinkType=1, edidStructureMetadata=EdidStructureMetadata{version=0, revision=0}, videoInputType=0}, state ON, committedState ON, frameRateOverride {uid=10055 frameRateHz=60.00001} {uid=10161 frameRateHz=60.00001} , brightnessMinimum 0.0, brightnessMaximum 5.2980394, brightnessDefault 0.5019609, brightnessDim 0.04705883, hdrSdrRatio 1.0000583, roundedCorners RoundedCorners{[RoundedCorner{position=TopLeft, radius=18, center=Point(18, 18)}, RoundedCorner{position=TopRight, radius=18, center=Point(2430, 18)}, RoundedCorner{position=BottomRight, radius=18, center=Point(2430, 1830)}, RoundedCorner{position=BottomLeft, radius=18, center=Point(18, 1830)}]}, FLAG_ALLOWED_TO_BE_DEFAULT_DISPLAY, FLAG_ROTATES_WITH_CONTENT, FLAG_SECURE, FLAG_SUPPORTS_PROTECTED_BUFFERS, FLAG_OWN_CONTENT_ONLY, FLAG_TRUSTED, installOrientation 3, displayShape DisplayShape{type=2, displayWidth=2448, displayHeight=1848, physicalPixelDisplaySizeRatio=1.0, rotation=0, offsetX=0, offsetY=0, scale=1.0}}
+  DisplayDeviceInfo{"内置屏幕": uniqueId="local:4630947123231501204", 1248 x 1972, modeId 3, renderFrameRate 60.00001, hasArrSupport true, frameRateCategoryRate FrameRateCategoryRate {normal=60.0, high=90.0}, supportedRefreshRates [120.00002, 80.000015, 60.00001, 48.000008, 40.000008, 34.28572, 30.000006, 26.666672, 24.000004, 21.818184, 20.000004], defaultModeId 3, userPreferredModeId -1, supportedModes [{id=3, parentModeId=-1, sfModeId=0, flags=, width=1248, height=1972, fps=120.00001, vsync=240.00005, alternativeRefreshRates=[], supportedHdrTypes=[2, 3, 4]}, {id=4, parentModeId=3, sfModeId=-1, flags=, FLAG_ARR_RENDER_RATE, width=1248, height=1972, fps=60.0, vsync=60.0, alternativeRefreshRates=[], supportedHdrTypes=[2, 3, 4]}], colorMode 0, supportedColorModes [0, 7, 9], hdrCapabilities HdrCapabilities{mSupportedHdrTypes=[2, 3, 4], mMaxLuminance=1351.0, mMaxAverageLuminance=1351.0, mMinLuminance=5.0E-4}, isForceSdr false, allmSupported false, gameContentTypeSupported false, density 420, 428.36755 x 428.1094 dpi, appVsyncOff 16666440, presDeadline 9333444, cutout DisplayCutout{insets=Rect(0, 104 - 0, 0) waterfall=Insets{left=0, top=0, right=0, bottom=0} boundingRect={Bounds=[Rect(0, 0 - 0, 0), Rect(589, 0 - 659, 104), Rect(0, 0 - 0, 0), Rect(0, 0 - 0, 0)]} cutoutPathParserInfo={CutoutPathParserInfo{displayWidth=1248 displayHeight=1972 physicalDisplayWidth=1248 physicalDisplayHeight=1972 density={2.625} cutoutSpec={M 0,0 H -13.33333333333333 V 39.61904761904762 H 13.33333333333333 V 0 H 0 Z @dp} rotation={0} scale={1.0} physicalPixelDisplaySizeRatio={1.0}}} sideOverrides={}}, touch INTERNAL, rotation 0, type INTERNAL, address StablePhysical{id=4630947123231501204, port=148}, deviceProductInfo DeviceProductInfo{name=, manufacturerPnpId=QCM, productId=1, modelYear=null, manufactureDate=ManufactureDate{week=27, year=2006}, connectionToSinkType=1, edidStructureMetadata=EdidStructureMetadata{version=0, revision=0}, videoInputType=0}, state OFF, committedState OFF, frameRateOverride , brightnessMinimum 0.0, brightnessMaximum 5.2980394, brightnessDefault 0.5019609, brightnessDim 0.04705883, hdrSdrRatio 1.0, roundedCorners RoundedCorners{[RoundedCorner{position=TopLeft, radius=26, center=Point(26, 26)}, RoundedCorner{position=TopRight, radius=26, center=Point(1222, 26)}, RoundedCorner{position=BottomRight, radius=26, center=Point(1222, 1946)}, RoundedCorner{position=BottomLeft, radius=26, center=Point(26, 1946)}]}, FLAG_ALLOWED_TO_BE_DEFAULT_DISPLAY, FLAG_ROTATES_WITH_CONTENT, FLAG_SECURE, FLAG_SUPPORTS_PROTECTED_BUFFERS, FLAG_PRESENTATION, FLAG_OWN_CONTENT_ONLY, FLAG_TRUSTED, FLAG_EXTRA_BUILT_IN_DISPLAY, installOrientation 0, displayShape DisplayShape{type=2, displayWidth=1248, displayHeight=1972, physicalPixelDisplaySizeRatio=1.0, rotation=0, offsetX=0, offsetY=0, scale=1.0}}
+    mOverrideDisplayInfo=DisplayInfo{"内置屏幕", displayId 0, displayGroupId 0, FLAG_SECURE, FLAG_SUPPORTS_PROTECTED_BUFFERS, FLAG_TRUSTED, FLAG_ALLOWS_CONTENT_MODE_SWITCH, real 2448 x 1848, largest app 2448 x 2448, smallest app 1848 x 1848, appVsyncOff 16666440, presDeadline 9333444, mode 1, renderFrameRate 60.00001, hasArrSupport true, frameRateCategoryRate FrameRateCategoryRate {normal=60.0, high=90.0}, supportedRefreshRates [120.00002, 80.000015, 60.00001, 48.000008, 40.000008, 34.28572, 30.000006, 26.666672, 24.000004, 21.818184, 20.000004], frameRateVelocityMapping [], defaultMode 1, REFRESH_RATE_MODE_NORMAL, userPreferredModeId -1, supportedModes [{id=1, parentModeId=-1, sfModeId=0, flags=, width=2448, height=1848, fps=120.00001, vsync=240.00005, alternativeRefreshRates=[], supportedHdrTypes=[2, 3, 4]}, {id=2, parentModeId=1, sfModeId=-1, flags=, FLAG_ARR_RENDER_RATE, width=2448, height=1848, fps=60.0, vsync=60.0, alternativeRefreshRates=[], supportedHdrTypes=[2, 3, 4]}], hdrCapabilities HdrCapabilities{mSupportedHdrTypes=[2, 3, 4], mMaxLuminance=1351.0, mMaxAverageLuminance=1351.0, mMinLuminance=5.0E-4}, isForceSdr false, userDisabledHdrTypes [], minimalPostProcessingSupported false, rotation 0, state ON, committedState OFF, type INTERNAL, uniqueId "local:4630947004648141459", app 2448 x 1848, density 420 (403.76105 x 404.64825) dpi, layerStack 0, colorMode 0, supportedColorModes [0, 7, 9], address StablePhysical{id=4630947004648141459, port=147}, deviceProductInfo DeviceProductInfo{name=, manufacturerPnpId=QCM, productId=1, modelYear=null, manufactureDate=ManufactureDate{week=27, year=2006}, connectionToSinkType=1, edidStructureMetadata=EdidStructureMetadata{version=0, revision=0}, videoInputType=0}, removeMode 0, refreshRateOverride 0.0, brightnessMinimum 0.0, brightnessMaximum 5.2980394, brightnessDefault 0.5019609, brightnessDim 0.04705883, installOrientation ROTATION_270, layoutLimitedRefreshRate null, hdrSdrRatio 1.0000583, thermalRefreshRateThrottling {}, thermalBrightnessThrottlingDataId default, canHostTasks true}
+    mOverrideDisplayInfo=DisplayInfo{"内置屏幕", displayId 1, displayGroupId 0, FLAG_SECURE, FLAG_SUPPORTS_PROTECTED_BUFFERS, FLAG_PRESENTATION, FLAG_TRUSTED, FLAG_ALLOWS_CONTENT_MODE_SWITCH, real 1248 x 1972, largest app 1972 x 1972, smallest app 1248 x 1248, appVsyncOff 4166442, presDeadline 9333444, mode 3, renderFrameRate 48.000008, hasArrSupport true, frameRateCategoryRate FrameRateCategoryRate {normal=60.0, high=90.0}, supportedRefreshRates [120.00002, 80.000015, 60.00001, 48.000008, 40.000008, 34.28572, 30.000006, 26.666672, 24.000004, 21.818184, 20.000004], frameRateVelocityMapping [], defaultMode 3, REFRESH_RATE_MODE_NORMAL, userPreferredModeId -1, supportedModes [{id=3, parentModeId=-1, sfModeId=0, flags=, width=1248, height=1972, fps=120.00001, vsync=240.00005, alternativeRefreshRates=[], supportedHdrTypes=[2, 3, 4]}, {id=4, parentModeId=3, sfModeId=-1, flags=, FLAG_ARR_RENDER_RATE, width=1248, height=1972, fps=60.0, vsync=60.0, alternativeRefreshRates=[], supportedHdrTypes=[2, 3, 4]}], hdrCapabilities HdrCapabilities{mSupportedHdrTypes=[2, 3, 4], mMaxLuminance=1351.0, mMaxAverageLuminance=1351.0, mMinLuminance=5.0E-4}, isForceSdr false, userDisabledHdrTypes [], minimalPostProcessingSupported false, rotation 0, state OFF, committedState ON, type INTERNAL, uniqueId "local:4630947123231501204", app 1248 x 1972, density 420 (428.36755 x 428.1094) dpi, layerStack 1, colorMode 0, supportedColorModes [0, 7, 9], address StablePhysical{id=4630947123231501204, port=148}, deviceProductInfo DeviceProductInfo{name=, manufacturerPnpId=QCM, productId=1, modelYear=null, manufactureDate=ManufactureDate{week=27, year=2006}, connectionToSinkType=1, edidStructureMetadata=EdidStructureMetadata{version=0, revision=0}, videoInputType=0}, removeMode 0, refreshRateOverride 0.0, brightnessMinimum 0.0, brightnessMaximum 5.2980394, brightnessDefault 0.5019609, brightnessDim 0.04705883, installOrientation ROTATION_0, layoutLimitedRefreshRate null, hdrSdrRatio 1.0, thermalRefreshRateThrottling {}, thermalBrightnessThrottlingDataId default, canHostTasks false}
+
+exec
+/bin/zsh -lc 'adb shell wm dismiss-keyguard
+adb shell input swipe 1200 1550 1200 500 500
+adb exec-out screencap -p -d 4630947004648141459 > /Users/zyin/dev/calendar_widget_verify_r2/inner-home.png' in /Users/zyin/dev
+ succeeded in 836ms:
+exec
+/bin/zsh -lc 'adb shell input keyevent KEYCODE_HOME
+sleep 2
+adb exec-out screencap -p -d 4630947004648141459 > /Users/zyin/dev/calendar_widget_verify_r2/inner-home.png' in /Users/zyin/dev
+ succeeded in 2363ms:
+exec
+/bin/zsh -lc "adb shell dumpsys power | rg 'mWakefulness=|mUserActivitySummary|mLastSleepReason|mIsProximityPositive'
+adb shell dumpsys window policy | rg 'keyguard|Keyguard|awake|Awake' | head -20
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell wm dismiss-keyguard
+sleep 1
+adb exec-out screencap -p -d 4630947004648141459 > /Users/zyin/dev/calendar_widget_verify_r2/inner-unlock.png" in /Users/zyin/dev
+ succeeded in 1478ms:
+  mWakefulness=Dozing
+  mLastSleepReason=power_button
+mLastSleepReason=4
+mWakefulness=3
+    mKeyguardOccluded=false mPendingKeyguardOccluded=false
+    KeyguardServiceDelegate
+      deviceHasKeyguard=true
+    mDexKeyguardOccluded=false mDexKeyguardOccludedChanged=false mPendingDexKeyguardOccluded=false
+
+exec
+/bin/zsh -lc "adb shell input -d 0 keyevent 224
+sleep 2
+adb shell dumpsys power | rg 'mWakefulness=|mLastSleepReason='
+adb shell dumpsys window policy | sed -n '/KeyguardServiceDelegate/,+16p'
+adb exec-out screencap -p -d 4630947004648141459 > /Users/zyin/dev/calendar_widget_verify_r2/inner-wake2.png" in /Users/zyin/dev
+ succeeded in 2422ms:
+  mWakefulness=Awake
+  mLastSleepReason=power_button
+mLastSleepReason=4
+mWakefulness=1
+    KeyguardServiceDelegate
+      showing=false
+      inputRestricted=false
+      occluded=false
+      trusted=false
+      simSecure=false
+      dreaming=false
+      systemReady=true
+      deviceHasKeyguard=true
+      enabled=true
+      userId=0
+      bootCompleted=true
+      screenState=SCREEN_STATE_ON
+      interactiveState=INTERACTIVE_STATE_AWAKE
+    Looper state:
+      Looper (android.ui, tid 23) {46773f1}
+        (MessageQueue is using DeliQueue implementation)
+
+exec
+/bin/zsh -lc "adb shell cmd device_state state
+adb shell wm size
+adb shell dumpsys activity activities | rg 'topResumedActivity' | head -2
+adb exec-out screencap -p -d 4630947123231501204 > /Users/zyin/dev/calendar_widget_verify_r2/display-check.png" in /Users/zyin/dev
+ succeeded in 967ms:
+Committed state: DeviceState{identifier=0, name='CLOSED', app_accessible=true, cancel_when_requester_not_on_top=false}
+Physical size: 1248x1972
+      topResumedActivity=ActivityRecord{40869634 u0 com.sec.android.app.launcher/.activities.LauncherActivity t2686}
+
+exec
+/bin/zsh -lc "ps -axo pid,ppid,etime,command | rg 'adb|calendar_widget|codex' | cut -c 1-260 | head -40
+adb shell cmd device_state state 3
+sleep 2
+adb shell input keyevent 224
+adb shell wm dismiss-keyguard
+sleep 2
+adb shell cmd device_state state
+adb exec-out screencap -p -d 4630947004648141459 > /Users/zyin/dev/calendar_widget_verify_r2/inner-retry.png" in /Users/zyin/dev
+ succeeded in 5539ms:
+14999     1    01:23:48 adb -L tcp:5037 fork-server server --reply-fd 4
+17273 17166    01:19:58 /Applications/ChatGPT.app/Contents/Frameworks/Codex Framework.framework/Versions/158.0.8127.108/Helpers/Codex (Aperitif).app/Contents/MacOS/Codex (Aperitif) --type=utility --utility-sub-type=network.mojom.NetworkService --lang=en-US --s
+17274 17166    01:19:58 /Applications/ChatGPT.app/Contents/Frameworks/Codex Framework.framework/Versions/158.0.8127.108/Helpers/Codex (Aperitif).app/Contents/MacOS/Codex (Aperitif) --type=utility --utility-sub-type=storage.mojom.StorageService --lang=en-US --s
+17303 17166    01:19:55 /Applications/ChatGPT.app/Contents/Frameworks/Codex Framework.framework/Versions/158.0.8127.108/Helpers/Codex (Aperitif).app/Contents/MacOS/Codex (Aperitif) --type=utility --utility-sub-type=node.mojom.NodeService --lang=en-US --service
+17305 17166    01:19:55 /Applications/ChatGPT.app/Contents/Frameworks/Codex Framework.framework/Versions/158.0.8127.108/Helpers/Codex (Aperitif Renderer).app/Contents/MacOS/Codex (Aperitif Renderer) --type=renderer --user-data-dir=/Users/zyin/Library/Applicati
+17323 17303    01:19:54 /Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex -c features.code_mode_host=true app-server --analytics-default-enabled -c plugins.codex-app-tools@openai-bundled.mcp_servers.codex_app.enabled=true
+17353 17166    01:19:51 /Applications/ChatGPT.app/Contents/Frameworks/Codex Framework.framework/Versions/158.0.8127.108/Helpers/Codex (Aperitif).app/Contents/MacOS/Codex (Aperitif) --type=utility --utility-sub-type=node.mojom.NodeService --lang=en-US --service
+17377 17166    01:19:50 /Users/zyin/.codex/computer-use/Codex Computer Use.app/Contents/MacOS/SkyComputerUseService
+17408 17166    01:19:47 /Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex -c forced_login_method="chatgpt" exec-server --concurrent-requests 32 --remote https://codex-cloud-environments.chatgpt.com/api --environment-id cc
+17461 17166    01:19:42 /Applications/ChatGPT.app/Contents/Frameworks/Codex Framework.framework/Versions/158.0.8127.108/Helpers/Codex (Aperitif Renderer).app/Contents/MacOS/Codex (Aperitif Renderer) --type=renderer --user-data-dir=/Users/zyin/Library/Applicati
+17487 17166    01:19:40 /Applications/ChatGPT.app/Contents/Frameworks/Codex Framework.framework/Versions/158.0.8127.108/Helpers/Codex (Aperitif Renderer).app/Contents/MacOS/Codex (Aperitif Renderer) --type=renderer --user-data-dir=/Users/zyin/Library/Applicati
+17701 17166    01:16:58 /Applications/ChatGPT.app/Contents/Frameworks/Codex Framework.framework/Versions/158.0.8127.108/Helpers/Codex (Aperitif).app/Contents/MacOS/Codex (Aperitif) --type=utility --utility-sub-type=on_device_model.mojom.OnDeviceModelService --
+18905     1       06:02 /opt/homebrew/lib/node_modules/@openai/codex/node_modules/@openai/codex-darwin-arm64/vendor/aarch64-apple-darwin/bin/codex exec --skip-git-repo-check -s danger-full-access -C /Users/zyin/dev -o /Users/zyin/dev/calendar_widget_codex_r2_l
+18978 18905       05:51 /opt/homebrew/lib/node_modules/@openai/codex/node_modules/@openai/codex-darwin-arm64/vendor/aarch64-apple-darwin/bin/codex-code-mode-host --listen grpc+stdio://
+19332 18905       00:00 /bin/zsh -c ps -axo pid,ppid,etime,command | rg 'adb|calendar_widget|codex' | cut -c 1-260 | head -40\012adb shell cmd device_state state 3\012sleep 2\012adb shell input keyevent 224\012adb shell wm dismiss-keyguard\012sleep 2\012adb sh
+19334 19332       00:00 rg adb|calendar_widget|codex
+Committed state: DeviceState{identifier=3, name='OPENED', app_accessible=true, cancel_when_requester_not_on_top=false}
+----------------------
+Base state: DeviceState{identifier=0, name='CLOSED', app_accessible=true, cancel_when_requester_not_on_top=false}
+Override state: DeviceState{identifier=3, name='OPENED', app_accessible=true, cancel_when_requester_not_on_top=false}
+
+exec
+/bin/zsh -lc 'adb shell input swipe 2150 1450 350 1450 400
+adb shell input swipe 2150 1450 350 1450 400
+adb shell input swipe 2150 1450 350 1450 400
+sleep 1
+adb exec-out screencap -p -d 4630947004648141459 > /Users/zyin/dev/calendar_widget_verify_r2/inner-widget.png' in /Users/zyin/dev
+ succeeded in 3742ms:
+codex
+Build verification passed: all 26 tests passed, and lint reported no issues. The inner display is now accessible through adb. I’m checking its grid sizes next, then comparing today’s events and running the setting regressions.
+
+exec
+/bin/zsh -lc "adb shell dumpsys appwidget | python3 -c 'import sys; s=sys.stdin.read().split(\"Widgets:\",1)[1].split(\"Hosts:\",1)[0]; print(\"\\n\".join(b for b in s.split(\"  [\") if \"info.zhuoyin.calendarwidget\" in b))' > /Users/zyin/dev/calendar_widget_verify_r2/inner-4x2-options.txt
+cat /Users/zyin/dev/calendar_widget_verify_r2/inner-4x2-options.txt
+cp /Users/zyin/dev/calendar_widget_verify_r2/inner-widget.png /Users/zyin/dev/calendar_widget_verify_r2/inner-4x2-no-permission.png
+adb shell input swipe 500 350 500 350 1000
+adb exec-out screencap -p -d 4630947004648141459 > /Users/zyin/dev/calendar_widget_verify_r2/inner-handles.png" in /Users/zyin/dev
+ succeeded in 2520ms:
+14] id=44
+    host=HostId{user:0, app:10161, hostId:1025, pkg:com.sec.android.app.launcher}
+    provider=ProviderId{uid:10522, app:10522, cmp:ComponentInfo{info.zhuoyin.calendarwidget/info.zhuoyin.calendarwidget.MonthWidget}, profile:UserHandle{0}}
+    host.callbacks=com.android.internal.appwidget.IAppWidgetHost$Stub$Proxy@653ca40
+    views=android.widget.RemoteViews@46dfca9
+    options=Bundle[{hsResizeRatio=0.6666667, appWidgetMaxHeight=217, semAppWidgetRowSpan=2, appWidgetCategory=1, semAppWidgetColumnSpan=4, hsMode=HomeOnly, appWidgetMaxWidth=572, hsHomeGrid=Supplier{VAL_PARCELABLE@332+68}, appWidgetMinHeight=217, appWidgetDisplayId=0, semAppWidgetUnitHeights=[], semWidgetSize=16, semDisplayDensity=2.625, semWidgetSizes=[], semWidgetStyle=1, darkModeStatus=32, hsIconLabelEnabled=true, hsForcedOrientation=1, semIsWallpaperBlurSupported=true, semFontScale=1.08, appWidgetMinWidth=572, semHostType=1, hsWidgetLabelEnabled=false, hsCurrentOrientation=2, semShapeRadius=24.0, appWidgetSizes=[572.5714x217.14285]}]
+ 
+
+
+exec
+/bin/zsh -lc "adb shell input swipe 1194 350 674 350 1000
+adb shell input tap 1800 1200
+sleep 1
+adb exec-out screencap -p -d 4630947004648141459 > /Users/zyin/dev/calendar_widget_verify_r2/inner-2x2.png
+adb shell dumpsys appwidget | python3 -c 'import sys; s=sys.stdin.read().split(\"Widgets:\",1)[1].split(\"Hosts:\",1)[0]; print(\"\\n\".join(b for b in s.split(\"  [\") if \"info.zhuoyin.calendarwidget\" in b))' > /Users/zyin/dev/calendar_widget_verify_r2/inner-2x2-options.txt" in /Users/zyin/dev
+ succeeded in 3748ms:
+exec
+/bin/zsh -lc "adb shell input swipe 400 350 400 350 1000
+adb shell input swipe 400 558 400 1005 1000
+adb shell input tap 1800 1200
+sleep 1
+adb exec-out screencap -p -d 4630947004648141459 > /Users/zyin/dev/calendar_widget_verify_r2/inner-2x4.png
+adb shell dumpsys appwidget | python3 -c 'import sys; s=sys.stdin.read().split(\"Widgets:\",1)[1].split(\"Hosts:\",1)[0]; print(\"\\n\".join(b for b in s.split(\"  [\") if \"info.zhuoyin.calendarwidget\" in b))' > /Users/zyin/dev/calendar_widget_verify_r2/inner-2x4-options.txt" in /Users/zyin/dev
+ succeeded in 4731ms:
+exec
+/bin/zsh -lc "adb shell input swipe 400 400 400 400 1000
+adb shell input swipe 642 570 1194 570 1000
+adb shell input tap 1800 1200
+sleep 1
+adb exec-out screencap -p -d 4630947004648141459 > /Users/zyin/dev/calendar_widget_verify_r2/inner-4x4.png
+adb shell dumpsys appwidget | python3 -c 'import sys; s=sys.stdin.read().split(\"Widgets:\",1)[1].split(\"Hosts:\",1)[0]; print(\"\\n\".join(b for b in s.split(\"  [\") if \"info.zhuoyin.calendarwidget\" in b))' > /Users/zyin/dev/calendar_widget_verify_r2/inner-4x4-options.txt
+cat /Users/zyin/dev/calendar_widget_verify_r2/inner-2x2-options.txt /Users/zyin/dev/calendar_widget_verify_r2/inner-2x4-options.txt | rg options" in /Users/zyin/dev
+ succeeded in 4595ms:
+    options=Bundle[{hsResizeRatio=0.6666667, appWidgetMaxHeight=217, semAppWidgetRowSpan=2, appWidgetCategory=1, semAppWidgetColumnSpan=2, hsMode=HomeOnly, appWidgetMaxWidth=257, hsHomeGrid=Supplier{VAL_PARCELABLE@332+68}, appWidgetMinHeight=217, appWidgetDisplayId=0, semAppWidgetUnitHeights=[], semWidgetSize=8, semDisplayDensity=2.625, semWidgetSizes=[], semWidgetStyle=1, darkModeStatus=32, hsIconLabelEnabled=true, hsForcedOrientation=1, semIsWallpaperBlurSupported=true, semFontScale=1.08, appWidgetMinWidth=257, semHostType=1, hsWidgetLabelEnabled=false, hsCurrentOrientation=2, semShapeRadius=24.0, appWidgetSizes=[257.14285x217.14285]}]
+    options=Bundle[{hsResizeRatio=0.6666667, appWidgetMaxHeight=472, semAppWidgetRowSpan=4, appWidgetCategory=1, semAppWidgetColumnSpan=2, hsMode=HomeOnly, appWidgetMaxWidth=257, hsHomeGrid=Supplier{VAL_PARCELABLE@332+68}, appWidgetMinHeight=472, appWidgetDisplayId=0, semAppWidgetUnitHeights=[], semWidgetSize=8, semDisplayDensity=2.625, semWidgetSizes=[], semWidgetStyle=1, darkModeStatus=32, hsIconLabelEnabled=true, hsForcedOrientation=1, semIsWallpaperBlurSupported=true, semFontScale=1.08, appWidgetMinWidth=257, semHostType=1, hsWidgetLabelEnabled=false, hsCurrentOrientation=2, semShapeRadius=24.0, appWidgetSizes=[257.14285x472.0]}]
+
+exec
+/bin/zsh -lc "cat >> /Users/zyin/dev/calendar_widget_verify_r2/REPORT.md <<'EOF'
+
+## Inner display findings
+- adb OPENED state 3 used; inner native screenshot 2448×1848. Initial switch briefly produced black captures / lock screen; retry with wake and dismiss-keyguard succeeded. These transitional captures are not widget defects.
+- Inner 2×2: PASS, month complete without truncation, lunar text distinguishable but tiny/low contrast. One UI 257.14×217.14 dp, ratio 0.6666667. Screenshot "'`/Users/zyin/dev/calendar_widget_verify_r2/inner-2x2.png`; options `/Users/zyin/dev/calendar_widget_verify_r2/inner-2x2-options.txt`.
+- Inner 2×4: does NOT split; complete month-only calendar. One UI 257.14×472.00 dp. Screenshot `/Users/zyin/dev/calendar_widget_verify_r2/inner-2x4.png`; options `/Users/zyin/dev/calendar_widget_verify_r2/inner-2x4-options.txt`.
+- Inner 4×2: SPLITS correctly; One UI 572.57×217.14 dp. No-permission state PASS, captured before grant: `/Users/zyin/dev/calendar_widget_verify_r2/inner-4x2-no-permission.png`; options `/Users/zyin/dev/calendar_widget_verify_r2/inner-4x2-options.txt`.
+- Inner 4×4: PASS, month-only with DEC, Su–Sa, red weekends, dim adjacent months, today highlight, lunar labels, sunrise 07:05 / sunset 17:32. Screenshot `/Users/zyin/dev/calendar_widget_verify_r2/inner-4x4.png`; options `/Users/zyin/dev/calendar_widget_verify_r2/inner-4x4-options.txt`.
+- Solar sanity: 07:05–17:32 is a plausible winter daylight interval; sunset also matches existing phone weather widget (17:32) seen without opening or altering it. No independent astronomical accuracy claim.
+EOF
+adb shell input swipe 600 500 600 500 1000
+adb shell input swipe 674 1005 674 558 1000
+adb shell input tap 1800 1200
+adb shell input tap 860 390
+sleep 1
+adb exec-out screencap -p -d 4630947004648141459 > /Users/zyin/dev/calendar_widget_verify_r2/calendar-permission-dialog.png' in /Users/zyin/dev
+ succeeded in 3472ms:
+exec
+/bin/zsh -lc "adb shell input tap 1230 1555
+adb shell input keyevent KEYCODE_BACK
+sleep 1
+adb exec-out screencap -p -d 4630947004648141459 > /Users/zyin/dev/calendar_widget_verify_r2/inner-4x2-events.png
+adb shell dumpsys package info.zhuoyin.calendarwidget | rg 'READ_CALENDAR'" in /Users/zyin/dev
+ succeeded in 11577ms:
+      android.permission.READ_CALENDAR
+        android.permission.READ_CALENDAR: granted=true, flags=[ USER_SET|USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+
+exec
+/bin/zsh -lc "adb shell input tap 300 250
+sleep 2
+adb shell dumpsys activity activities | rg topResumedActivity
+python3 - <<'PY'
+import subprocess,xml.etree.ElementTree as E
+s=subprocess.check_output(['adb','exec-out','uiautomator','dump','/dev/tty'],text=True)
+r=E.fromstring(s[s.index('<?xml'):s.index('</hierarchy>')+12])
+for n in r.iter('node'):
+ a=n.attrib
+ if a.get('resource-id') or a.get('clickable')=='true': print(a.get('resource-id'),a.get('class'),a.get('bounds'),'click='+a.get('clickable',''))
+PY" in /Users/zyin/dev
+ succeeded in 4248ms:
+    topResumedActivity=ActivityRecord{12193285 u0 com.google.android.calendar/.allinone.AllInOneCalendarActivity t3907}
+com.google.android.calendar:id/action_bar_root android.widget.LinearLayout [0,0][2448,1848] click=false
+android:id/content android.widget.FrameLayout [0,0][2448,1848] click=false
+com.google.android.calendar:id/drawer_layout androidx.drawerlayout.widget.DrawerLayout [0,0][2448,1848] click=false
+com.google.android.calendar:id/main_content_view android.widget.FrameLayout [0,0][2448,1848] click=false
+com.google.android.calendar:id/bottom_sheet_frame android.widget.FrameLayout [0,0][2448,1848] click=false
+com.google.android.calendar:id/coordinator_layout android.view.ViewGroup [0,0][2448,1848] click=false
+com.google.android.calendar:id/fab_container androidx.compose.ui.platform.ComposeView [0,0][2448,1848] click=false
+ android.view.View [2217,1659][2364,1806] click=true
+com.google.android.calendar:id/main_content_without_overlays android.widget.LinearLayout [0,0][2448,1848] click=false
+com.google.android.calendar:id/header android.widget.FrameLayout [0,0][2448,273] click=false
+com.google.android.calendar:id/toolbar android.view.ViewGroup [0,105][2448,273] click=false
+ android.widget.ImageButton [21,105][168,273] click=true
+com.google.android.calendar:id/custom_action_bar android.widget.LinearLayout [169,115][1898,262] click=false
+com.google.android.calendar:id/backward_navigation android.widget.Button [169,125][295,251] click=true
+com.google.android.calendar:id/forward_navigation android.widget.Button [295,125][421,251] click=true
+com.google.android.calendar:id/date_picker_button android.widget.LinearLayout [421,115][1337,262] click=true
+com.google.android.calendar:id/date_picker_content android.widget.LinearLayout [442,115][815,262] click=false
+com.google.android.calendar:id/date_picker_text_view android.widget.TextView [442,115][752,262] click=false
+com.google.android.calendar:id/date_picker_arrow android.widget.ImageView [752,157][815,220] click=false
+com.google.android.calendar:id/view_switcher_buttons_background_color android.widget.LinearLayout [1358,125][1877,251] click=false
+com.google.android.calendar:id/agenda_view android.widget.RadioButton [1358,125][1484,251] click=true
+com.google.android.calendar:id/hourly_view android.widget.RadioButton [1489,125][1615,251] click=true
+com.google.android.calendar:id/week_view android.widget.RadioButton [1620,125][1746,251] click=true
+com.google.android.calendar:id/month_view android.widget.RadioButton [1751,125][1877,251] click=true
+com.google.android.calendar:id/action_search android.widget.Button [1898,126][2025,252] click=true
+com.google.android.calendar:id/action_today android.widget.Button [2025,126][2152,252] click=true
+com.google.android.calendar:id/action_tasks android.widget.Button [2152,126][2279,252] click=true
+com.google.android.calendar:id/selected_account_disc android.widget.FrameLayout [2279,126][2437,252] click=true
+com.google.android.calendar:id/og_selected_account_disc_apd android.widget.FrameLayout [2279,126][2405,252] click=false
+com.google.android.calendar:id/og_apd_internal_image_view android.widget.ImageView [2284,131][2400,247] click=false
+com.google.android.calendar:id/main_pane android.widget.FrameLayout [42,273][2406,1848] click=false
+com.google.android.calendar:id/alternate_timeline_holder android.widget.FrameLayout [42,273][2406,1848] click=false
+com.google.android.calendar:id/alternate_timeline_fragment_container android.widget.FrameLayout [63,304][2385,1848] click=false
+com.google.android.calendar:id/alternate_timeline_fragment_container_color android.widget.FrameLayout [63,304][2385,1848] click=false
+com.google.android.calendar:id/background_layout android.widget.FrameLayout [0,0][2448,1848] click=false
+com.google.android.calendar:id/background_images_frame android.widget.FrameLayout [0,0][2448,1848] click=false
+com.google.android.calendar:id/primary_background_image_view android.view.View [0,0][2448,1848] click=false
+
+exec
+/bin/zsh -lc "python3 - <<'PY'
+import subprocess,xml.etree.ElementTree as E
+s=subprocess.check_output(['adb','exec-out','uiautomator','dump','/dev/tty'],text=True)
+r=E.fromstring(s[s.index('<?xml'):s.index('</hierarchy>')+12])
+for n in r.iter('node'):
+ a=n.attrib; rid=a.get('resource-id','')
+ if rid.endswith(('month_view','date_picker_text_view')): print(rid, 'text='+a.get('text',''), 'checked='+a.get('checked',''))
+print('Total nodes',len(list(r.iter('node'))))
+PY
+adb shell input tap 860 360
+adb shell input tap 2080 190
+sleep 1
+python3 - <<'PY'
+import subprocess,xml.etree.ElementTree as E
+s=subprocess.check_output(['adb','exec-out','uiautomator','dump','/dev/tty'],text=True)
+r=E.fromstring(s[s.index('<?xml'):s.index('</hierarchy>')+12])
+for n in r.iter('node'):
+ a=n.attrib
+ if a.get('resource-id') or a.get('clickable')=='true': print(a.get('resource-id'),a.get('class'),a.get('bounds'),'checked='+a.get('checked',''))
+PY" in /Users/zyin/dev
+ succeeded in 5215ms:
+com.google.android.calendar:id/date_picker_text_view text=2026年12月 checked=false
+com.google.android.calendar:id/month_view text= checked=true
+Total nodes 94
+com.google.android.calendar:id/action_bar_root android.widget.LinearLayout [0,0][2448,1848] checked=false
+android:id/content android.widget.FrameLayout [0,0][2448,1848] checked=false
+com.google.android.calendar:id/drawer_layout androidx.drawerlayout.widget.DrawerLayout [0,0][2448,1848] checked=false
+com.google.android.calendar:id/main_content_view android.widget.FrameLayout [0,0][2448,1848] checked=false
+com.google.android.calendar:id/bottom_sheet_frame android.widget.FrameLayout [0,0][2448,1848] checked=false
+com.google.android.calendar:id/coordinator_layout android.view.ViewGroup [0,0][2448,1848] checked=false
+com.google.android.calendar:id/fab_container androidx.compose.ui.platform.ComposeView [0,0][2448,1848] checked=false
+ android.view.View [2217,1659][2364,1806] checked=false
+com.google.android.calendar:id/main_content_without_overlays android.widget.LinearLayout [0,0][2448,1848] checked=false
+com.google.android.calendar:id/header android.widget.FrameLayout [0,0][2448,273] checked=false
+com.google.android.calendar:id/toolbar android.view.ViewGroup [0,105][2448,273] checked=false
+ android.widget.ImageButton [21,105][168,273] checked=false
+com.google.android.calendar:id/custom_action_bar android.widget.LinearLayout [169,115][1898,262] checked=false
+com.google.android.calendar:id/backward_navigation android.widget.Button [169,125][295,251] checked=false
+com.google.android.calendar:id/forward_navigation android.widget.Button [295,125][421,251] checked=false
+com.google.android.calendar:id/date_picker_button android.widget.LinearLayout [421,115][1337,262] checked=false
+com.google.android.calendar:id/date_picker_content android.widget.LinearLayout [442,115][815,262] checked=false
+com.google.android.calendar:id/date_picker_text_view android.widget.TextView [442,115][752,262] checked=false
+com.google.android.calendar:id/date_picker_arrow android.widget.ImageView [752,157][815,220] checked=false
+com.google.android.calendar:id/view_switcher_buttons_background_color android.widget.LinearLayout [1358,125][1877,251] checked=false
+com.google.android.calendar:id/agenda_view android.widget.RadioButton [1358,125][1484,251] checked=false
+com.google.android.calendar:id/hourly_view android.widget.RadioButton [1489,125][1615,251] checked=false
+com.google.android.calendar:id/week_view android.widget.RadioButton [1620,125][1746,251] checked=false
+com.google.android.calendar:id/month_view android.widget.RadioButton [1751,125][1877,251] checked=true
+com.google.android.calendar:id/action_search android.widget.Button [1898,126][2025,252] checked=false
+com.google.android.calendar:id/action_today android.widget.Button [2025,126][2152,252] checked=false
+com.google.android.calendar:id/action_tasks android.widget.Button [2152,126][2279,252] checked=false
+com.google.android.calendar:id/selected_account_disc android.widget.FrameLayout [2279,126][2437,252] checked=false
+com.google.android.calendar:id/og_selected_account_disc_apd android.widget.FrameLayout [2279,126][2405,252] checked=false
+com.google.android.calendar:id/og_apd_internal_image_view android.widget.ImageView [2284,131][2400,247] checked=false
+com.google.android.calendar:id/main_pane android.widget.FrameLayout [42,273][2406,1848] checked=false
+com.google.android.calendar:id/alternate_timeline_holder android.widget.FrameLayout [42,273][2406,1848] checked=false
+com.google.android.calendar:id/alternate_timeline_fragment_container android.widget.FrameLayout [63,304][2385,1848] checked=false
+com.google.android.calendar:id/alternate_timeline_fragment_container_color android.widget.FrameLayout [63,304][2385,1848] checked=false
+com.google.android.calendar:id/background_layout android.widget.FrameLayout [0,0][2448,1848] checked=false
+com.google.android.calendar:id/background_images_frame android.widget.FrameLayout [0,0][2448,1848] checked=false
+com.google.android.calendar:id/primary_background_image_view android.view.View [0,0][2448,1848] checked=false
+
+exec
+/bin/zsh -lc "adb shell input tap 1550 190
+sleep 1
+python3 - <<'PY'
+import subprocess,xml.etree.ElementTree as E
+s=subprocess.check_output(['adb','exec-out','uiautomator','dump','/dev/tty'],text=True)
+r=E.fromstring(s[s.index('<?xml'):s.index('</hierarchy>')+12])
+for n in r.iter('node'):
+ a=n.attrib
+ if a.get('resource-id') or a.get('clickable')=='true': print(a.get('resource-id'),a.get('class'),a.get('bounds'),'checked='+a.get('checked',''))
+PY" in /Users/zyin/dev
+ succeeded in 3133ms:
+com.android.systemui:id/legacy_window_root android.widget.FrameLayout [0,0][2448,1848] checked=false
+com.android.systemui:id/scrim_behind android.view.View [0,0][2448,1848] checked=false
+com.android.systemui:id/lock_clock_blur android.widget.FrameLayout [0,0][2448,1848] checked=false
+com.android.systemui:id/light_reveal_scrim android.view.View [0,0][2448,1848] checked=false
+com.android.systemui:id/scrim_in_front android.view.View [0,0][2448,1848] checked=false
+com.android.systemui:id/low_light_animation_container android.widget.FrameLayout [0,0][2448,1848] checked=false
+com.android.systemui:id/shared_notification_container android.view.ViewGroup [0,0][2448,1848] checked=false
+com.android.systemui:id/notification_panel android.widget.FrameLayout [0,0][2448,1848] checked=false
+com.android.systemui:id/lockstar_view_container android.widget.FrameLayout [0,0][2448,1848] checked=false
+com.android.systemui:id/keyguard_bottom_shortcut_area android.widget.FrameLayout [0,0][2448,1848] checked=false
+com.android.systemui:id/keyguard_bottom_doze_area android.widget.FrameLayout [0,0][2448,1848] checked=false
+com.samsung.android.app.aodservice:id/keyguard_status_view android.widget.FrameLayout [0,0][2448,1848] checked=false
+com.samsung.android.app.aodservice:id/facewidget_clock_container android.widget.FrameLayout [0,641][2448,1216] checked=false
+com.samsung.android.app.aodservice:id/keyguard_facewidget_clip_layout android.widget.LinearLayout [0,641][2448,1216] checked=false
+com.samsung.android.app.aodservice:id/keyguard_clock_container android.widget.LinearLayout [31,650][2417,1018] checked=false
+com.samsung.android.app.aodservice:id/keyguard_clock_page android.widget.FrameLayout [31,650][2417,1018] checked=false
+com.samsung.android.app.aodservice:id/keyguard_clock_holder android.widget.FrameLayout [31,650][2417,1018] checked=false
+com.samsung.android.app.aodservice:id/common_time_date_container android.widget.LinearLayout [859,650][1588,1018] checked=false
+com.samsung.android.app.aodservice:id/common_date_container android.widget.LinearLayout [1066,669][1381,753] checked=false
+com.samsung.android.app.aodservice:id/common_date android.widget.TextView [1066,669][1381,753] checked=false
+com.samsung.android.app.aodservice:id/common_time_area_container android.widget.FrameLayout [859,771][1588,1018] checked=false
+com.samsung.android.app.aodservice:id/common_stretch_time_area android.widget.LinearLayout [859,784][1588,1018] checked=false
+com.samsung.android.app.aodservice:id/common_stretch_hour10th android.widget.TextView [859,784][1023,1018] checked=false
+com.samsung.android.app.aodservice:id/common_stretch_hour1st android.widget.TextView [1023,784][1187,1018] checked=false
+com.samsung.android.app.aodservice:id/common_stretch_colon android.widget.TextView [1187,784][1260,1018] checked=false
+com.samsung.android.app.aodservice:id/common_stretch_minute10th android.widget.TextView [1260,784][1424,1018] checked=false
+com.samsung.android.app.aodservice:id/common_stretch_minute1st android.widget.TextView [1424,784][1588,1018] checked=false
+com.samsung.android.app.aodservice:id/keyguard_complication_container android.widget.FrameLayout [0,1018][2448,1216] checked=false
+com.samsung.android.app.aodservice:id/grid_layout android.widget.FrameLayout [854,1032][1593,1216] checked=false
+com.samsung.android.app.aodservice:id/grid_item_container android.widget.FrameLayout [854,1032][1593,1216] checked=false
+com.samsung.android.app.aodservice:id/shadow_container android.widget.FrameLayout [854,1032][1222,1216] checked=false
+com.samsung.android.app.aodservice:id/contents_container android.widget.FrameLayout [854,1032][1222,1216] checked=false
+com.android.settings.intelligence:id/rootView android.widget.FrameLayout [871,1049][1204,1197] checked=false
+android:id/background android.widget.FrameLayout [871,1049][1204,1197] checked=false
+com.android.settings.intelligence:id/glance_view_id_000 android.widget.FrameLayout [871,1049][1204,1197] checked=false
+com.android.settings.intelligence:id/glance_view_id_001 android.widget.FrameLayout [871,1049][1204,1197] checked=false
+com.android.settings.intelligence:id/glance_view_id_002 android.widget.LinearLayout [871,1049][1204,1197] checked=false
+com.android.settings.intelligence:id/glance_view_id_003 android.widget.LinearLayout [888,1057][1187,1189] checked=false
+com.android.settings.intelligence:id/glance_view_id_004 android.widget.FrameLayout [888,1057][1035,1189] checked=false
+com.android.settings.intelligence:id/glance_view_id_005 android.widget.LinearLayout [888,1057][1035,1189] checked=false
+com.android.settings.intelligence:id/glance_view_id_006 android.widget.FrameLayout [888,1057][1035,1189] checked=false
+com.android.settings.intelligence:id/glance_view_id_007 android.widget.FrameLayout [909,1071][1013,1175] checked=false
+com.android.settings.intelligence:id/arc_progress android.widget.ProgressBar [909,1071][1013,1175] checked=false
+com.android.settings.intelligence:id/glance_view_id_008 android.widget.LinearLayout [938,1058][984,1187] checked=false
+com.android.settings.intelligence:id/glance_view_id_009 android.widget.FrameLayout [938,1058][984,1101] checked=false
+com.android.settings.intelligence:id/glance_view_id_010 android.widget.FrameLayout [939,1101][982,1144] checked=false
+com.android.settings.intelligence:id/glance_view_id_011 android.widget.ImageView [939,1101][982,1144] checked=false
+com.android.settings.intelligence:id/glance_view_id_012 android.widget.LinearLayout [938,1144][984,1180] checked=false
+com.android.settings.intelligence:id/glance_view_id_013 android.widget.TextView [938,1144][984,1180] checked=false
+com.android.settings.intelligence:id/glance_view_id_014 android.widget.FrameLayout [938,1180][984,1187] checked=false
+com.android.settings.intelligence:id/glance_view_id_015 android.widget.FrameLayout [1035,1057][1039,1189] checked=false
+com.android.settings.intelligence:id/glance_view_id_016 android.widget.FrameLayout [1039,1057][1187,1189] checked=false
+com.android.settings.intelligence:id/glance_view_id_017 android.widget.LinearLayout [1039,1057][1187,1189] checked=false
+com.android.settings.intelligence:id/glance_view_id_018 android.widget.FrameLayout [1039,1057][1187,1189] checked=false
+com.android.settings.intelligence:id/glance_view_id_019 android.widget.FrameLayout [1061,1071][1165,1175] checked=false
+com.android.settings.intelligence:id/arc_progress android.widget.ProgressBar [1061,1071][1165,1175] checked=false
+com.android.settings.intelligence:id/glance_view_id_020 android.widget.LinearLayout [1091,1058][1134,1187] checked=false
+com.android.settings.intelligence:id/glance_view_id_021 android.widget.FrameLayout [1091,1058][1134,1101] checked=false
+com.android.settings.intelligence:id/glance_view_id_022 android.widget.FrameLayout [1091,1101][1134,1144] checked=false
+com.android.settings.intelligence:id/glance_view_id_023 android.widget.ImageView [1091,1101][1134,1144] checked=false
+com.android.settings.intelligence:id/glance_view_id_026 android.widget.FrameLayout [1091,1180][1134,1187] checked=false
+com.samsung.android.app.aodservice:id/shadow_container android.widget.FrameLayout [1222,1032][1590,1216] checked=false
+com.samsung.android.app.aodservice:id/contents_container android.widget.FrameLayout [1222,1032][1590,1216] checked=false
+com.sec.android.daemonapp:id/rootView android.widget.FrameLayout [1239,1049][1572,1197] checked=false
+android:id/background android.widget.FrameLayout [1239,1049][1572,1197] checked=false
+com.sec.android.daemonapp:id/glance_view_id_000 android.widget.FrameLayout [1239,1049][1572,1197] checked=false
+com.sec.android.daemonapp:id/glance_view_id_011 android.widget.ImageView [1239,1049][1572,1197] checked=false
+com.sec.android.daemonapp:id/glance_view_id_001 android.widget.FrameLayout [1239,1049][1572,1197] checked=false
+com.sec.android.daemonapp:id/glance_view_id_002 android.widget.LinearLayout [1239,1049][1572,1197] checked=false
+com.sec.android.daemonapp:id/glance_view_id_003 android.widget.ImageView [1256,1067][1367,1178] checked=false
+com.sec.android.daemonapp:id/glance_view_id_004 android.widget.FrameLayout [1367,1049][1380,1197] checked=false
+com.sec.android.daemonapp:id/glance_view_id_005 android.widget.LinearLayout [1380,1049][1489,1197] checked=false
+com.sec.android.daemonapp:id/glance_view_id_006 android.widget.LinearLayout [1380,1073][1455,1133] checked=false
+com.sec.android.daemonapp:id/glance_view_id_007 android.widget.TextView [1380,1073][1451,1133] checked=false
+com.sec.android.daemonapp:id/glance_view_id_009 android.widget.FrameLayout [1380,1133][1489,1172] checked=false
+com.sec.android.daemonapp:id/glance_view_id_010 android.widget.TextView [1380,1133][1489,1172] checked=false
+com.samsung.android.app.aodservice:id/common_notification_widget android.widget.LinearLayout [0,0][212,89] checked=false
+com.samsung.android.app.aodservice:id/keyguard_icononly_container_view android.widget.LinearLayout [1118,1227][212,89] checked=false
+com.samsung.android.app.aodservice:id/common_statusbar_battery_container android.widget.LinearLayout [2107,0][2448,105] checked=false
+com.samsung.android.app.aodservice:id/common_battery_statusbar_container android.widget.LinearLayout [2107,18][2416,105] checked=false
+com.samsung.android.app.aodservice:id/common_statusbar_battery_container_internal android.widget.LinearLayout [2321,43][2416,80] checked=false
+com.android.systemui:id/notification_container_parent android.view.ViewGroup [0,0][2448,1848] checked=false
+com.android.systemui:id/sec_qs_new_blur_view android.widget.FrameLayout [0,0][2448,1848] checked=false
+com.android.systemui:id/qs_new_blur_view android.widget.FrameLayout [636,123][1811,1417] checked=false
+com.android.systemui:id/qs_frame android.widget.FrameLayout [637,123][1812,1848] checked=false
+com.android.systemui:id/quick_settings_container android.widget.FrameLayout [637,123][1812,1848] checked=false
+com.android.systemui:id/keyguard_punch_hole_vi_view android.widget.FrameLayout [0,0][2448,1848] checked=false
+com.android.systemui:id/keyguard_message_area_container android.widget.LinearLayout [0,105][2448,1848] checked=false
+com.android.systemui:id/now_bar_rootview android.widget.FrameLayout [0,1765][2448,1848] checked=false
+
+exec
+/bin/zsh -lc "adb shell input keyevent 224
+adb shell wm dismiss-keyguard
+sleep 1
+adb shell cmd device_state state
+adb shell input tap 1550 190
+sleep 1
+python3 - <<'PY'
+import subprocess,xml.etree.ElementTree as E
+s=subprocess.check_output(['adb','exec-out','uiautomator','dump','/dev/tty'],text=True)
+r=E.fromstring(s[s.index('<?xml'):s.index('</hierarchy>')+12])
+for n in r.iter('node'):
+ a=n.attrib; rid=a.get('resource-id','')
+ if a.get('package')=='com.google.android.calendar':
+  print(rid,a.get('class'),a.get('bounds'),'checked='+a.get('checked',''), 'hasText='+str(bool(a.get('text'))),'hasDesc='+str(bool(a.get('content-desc'))))
+PY" in /Users/zyin/dev
+ succeeded in 4278ms:
+Committed state: DeviceState{identifier=3, name='OPENED', app_accessible=true, cancel_when_requester_not_on_top=false}
+----------------------
+Base state: DeviceState{identifier=0, name='CLOSED', app_accessible=true, cancel_when_requester_not_on_top=false}
+Override state: DeviceState{identifier=3, name='OPENED', app_accessible=true, cancel_when_requester_not_on_top=false}
+
+exec
+/bin/zsh -lc "adb shell dumpsys window policy | sed -n '/KeyguardServiceDelegate/,+14p'
+adb shell dumpsys activity activities | rg topResumedActivity
+adb shell input keyevent 224
+adb shell wm dismiss-keyguard
+adb shell input keyevent KEYCODE_HOME
+sleep 1
+adb exec-out screencap -p -d 4630947004648141459 > /Users/zyin/dev/calendar_widget_verify_r2/inner-resume.png" in /Users/zyin/dev
+ succeeded in 1465ms:
+    KeyguardServiceDelegate
+      showing=true
+      inputRestricted=true
+      occluded=false
+      trusted=false
+      simSecure=false
+      dreaming=false
+      systemReady=true
+      deviceHasKeyguard=true
+      enabled=true
+      userId=0
+      bootCompleted=true
+      screenState=SCREEN_STATE_ON
+      interactiveState=INTERACTIVE_STATE_AWAKE
+    Looper state:
+
+codex
+Both displays pass the 2×2 layout check. On each, 4×2 splits and 2×4 remains month-only. Calendar permission is now granted; the inner widget shows 0 events and the “No events today” state. I’m checking that count against Google Calendar before recording a match.
+
+exec
+/bin/zsh -lc 'adb shell cmd device_state state reset
+adb shell input keyevent 224
+sleep 1
+adb shell wm dismiss-keyguard
+sleep 1
+adb shell input keyevent KEYCODE_HOME
+sleep 1
+adb exec-out screencap -p -d 4630947123231501204 > /Users/zyin/dev/calendar_widget_verify_r2/outer-events.png' in /Users/zyin/dev
+ succeeded in 3339ms:
+exec
+/bin/zsh -lc "adb shell input keyevent 224
+sleep 2
+adb shell input swipe 600 1500 600 500 500
+sleep 2
+adb shell cmd device_state state
+adb shell dumpsys power | rg 'mWakefulness=|mLastSleepReason='
+adb exec-out screencap -p -d 4630947123231501204 > /Users/zyin/dev/calendar_widget_verify_r2/outer-resume.png" in /Users/zyin/dev
+ succeeded in 5314ms:
+Committed state: DeviceState{identifier=0, name='CLOSED', app_accessible=true, cancel_when_requester_not_on_top=false}
+  mWakefulness=Awake
+  mLastSleepReason=power_button
+mLastSleepReason=4
+mWakefulness=1
+
+exec
+/bin/zsh -lc "adb shell input swipe 1100 1550 200 1550 250
+adb shell input swipe 1100 1550 200 1550 250
+adb shell input swipe 1100 1550 200 1550 250
+adb shell input swipe 1100 1550 200 1550 250
+sleep 1
+adb exec-out screencap -p -d 4630947123231501204 > /Users/zyin/dev/calendar_widget_verify_r2/outer-events.png
+adb shell input tap 300 300
+sleep 2
+python3 - <<'PY'
+import subprocess,xml.etree.ElementTree as E
+s=subprocess.check_output(['adb','exec-out','uiautomator','dump','/dev/tty'],text=True)
+r=E.fromstring(s[s.index('<?xml'):s.index('</hierarchy>')+12])
+for n in r.iter('node'):
+ a=n.attrib
+ if a.get('resource-id') or a.get('clickable')=='true': print(a.get('resource-id'),a.get('bounds'),'checked='+a.get('checked',''))
+PY" in /Users/zyin/dev
+ succeeded in 7530ms:
+com.google.android.calendar:id/action_bar_root [0,0][1248,1972] checked=false
+android:id/content [0,0][1248,1972] checked=false
+com.google.android.calendar:id/drawer_layout [0,0][1248,1972] checked=false
+com.google.android.calendar:id/main_content_view [0,0][1248,1972] checked=false
+com.google.android.calendar:id/bottom_sheet_frame [0,0][1248,1972] checked=false
+com.google.android.calendar:id/main_content_without_overlays [0,0][1248,1972] checked=false
+com.google.android.calendar:id/header [0,0][1248,278] checked=false
+com.google.android.calendar:id/toolbar [0,110][1248,278] checked=false
+ [11,120][158,267] checked=false
+com.google.android.calendar:id/custom_action_bar [159,120][720,267] checked=false
+com.google.android.calendar:id/date_picker_button [159,120][720,267] checked=false
+com.google.android.calendar:id/date_picker_content [170,120][404,267] checked=false
+com.google.android.calendar:id/date_picker_text_view [170,120][341,267] checked=false
+com.google.android.calendar:id/date_picker_arrow [341,162][404,225] checked=false
+com.google.android.calendar:id/action_search [720,130][847,256] checked=false
+com.google.android.calendar:id/action_today [847,130][974,256] checked=false
+com.google.android.calendar:id/action_tasks [974,130][1101,256] checked=false
+com.google.android.calendar:id/selected_account_disc [1101,130][1248,256] checked=false
+com.google.android.calendar:id/og_selected_account_disc_apd [1101,130][1227,256] checked=false
+com.google.android.calendar:id/og_apd_internal_image_view [1106,135][1222,251] checked=false
+com.google.android.calendar:id/main_pane [0,278][1248,1972] checked=false
+com.google.android.calendar:id/alternate_timeline_holder [0,278][1248,1972] checked=false
+com.google.android.calendar:id/alternate_timeline_fragment_container [0,278][1248,1972] checked=false
+com.google.android.calendar:id/drag_up_view [0,278][1248,1972] checked=false
+com.google.android.calendar:id/coordinator_layout [0,0][1248,1972] checked=false
+com.google.android.calendar:id/fab_container [0,0][1248,1972] checked=false
+ [1038,1783][1185,1930] checked=false
+
+exec
+/bin/zsh -lc "python3 - <<'PY'
+import subprocess,xml.etree.ElementTree as E,re
+s=subprocess.check_output(['adb','exec-out','uiautomator','dump','/dev/tty'],text=True)
+r=E.fromstring(s[s.index('<?xml'):s.index('</hierarchy>')+12])
+for n in r.iter('node'):
+ a=n.attrib; d=a.get('content-desc',''); t=a.get('text','')
+ if not a.get('resource-id') and (d or t):
+  safe=re.findall(r'\\d{1,2}月\\d{1,2}日|\\d+个(?:活动|日程)|无活动|没有活动|没有日程|今天',d+' '+t)
+  print(a.get('class'),a.get('bounds'),'date_count_markers=',safe,'text_present=',bool(t),'desc_present=',bool(d))
+PY
+adb shell input tap 85 194
+sleep 1
+python3 - <<'PY'
+import subprocess,xml.etree.ElementTree as E
+s=subprocess.check_output(['adb','exec-out','uiautomator','dump','/dev/tty'],text=True)
+r=E.fromstring(s[s.index('<?xml'):s.index('</hierarchy>')+12])
+for n in r.iter('node'):
+ a=n.attrib
+ if a.get('text') in ['日','周','月','日程','3天','时间表','Day','Month','Schedule']: print(a.get('text'),a.get('bounds'),a.get('selected'),a.get('checked'))
+PY" in /Users/zyin/dev
+ succeeded in 5238ms:
+android.widget.ImageButton [11,120][158,267] date_count_markers= [] text_present= False desc_present= True
+android.view.View [10,341][179,606] date_count_markers= [] text_present= False desc_present= True
+android.view.View [187,341][355,606] date_count_markers= [] text_present= False desc_present= True
+android.view.View [363,341][532,606] date_count_markers= [] text_present= False desc_present= True
+android.view.View [540,341][708,606] date_count_markers= [] text_present= False desc_present= True
+android.view.View [716,341][885,606] date_count_markers= [] text_present= False desc_present= True
+android.view.View [893,341][1061,606] date_count_markers= [] text_present= False desc_present= True
+android.view.View [1069,341][1238,606] date_count_markers= [] text_present= False desc_present= True
+android.view.View [10,614][179,879] date_count_markers= [] text_present= False desc_present= True
+android.view.View [187,614][355,879] date_count_markers= [] text_present= False desc_present= True
+android.view.View [363,614][532,879] date_count_markers= [] text_present= False desc_present= True
+android.view.View [540,614][708,879] date_count_markers= [] text_present= False desc_present= True
+android.view.View [716,614][885,879] date_count_markers= [] text_present= False desc_present= True
+android.view.View [893,614][1061,879] date_count_markers= [] text_present= False desc_present= True
+android.view.View [1069,614][1238,879] date_count_markers= [] text_present= False desc_present= True
+android.view.View [10,887][179,1153] date_count_markers= [] text_present= False desc_present= True
+android.view.View [187,887][355,1153] date_count_markers= [] text_present= False desc_present= True
+android.view.View [363,887][532,1153] date_count_markers= [] text_present= False desc_present= True
+android.view.View [540,887][708,1153] date_count_markers= [] text_present= False desc_present= True
+android.view.View [716,887][885,1153] date_count_markers= [] text_present= False desc_present= True
+android.view.View [893,887][1061,1153] date_count_markers= [] text_present= False desc_present= True
+android.view.View [1069,887][1238,1153] date_count_markers= [] text_present= False desc_present= True
+android.view.View [10,1161][179,1426] date_count_markers= [] text_present= False desc_present= True
+android.view.View [187,1161][355,1426] date_count_markers= [] text_present= False desc_present= True
+android.view.View [363,1161][532,1426] date_count_markers= [] text_present= False desc_present= True
+android.view.View [540,1161][708,1426] date_count_markers= [] text_present= False desc_present= True
+android.view.View [716,1161][885,1426] date_count_markers= [] text_present= False desc_present= True
+android.view.View [893,1161][1061,1426] date_count_markers= [] text_present= False desc_present= True
+android.view.View [1069,1161][1238,1426] date_count_markers= [] text_present= False desc_present= True
+android.view.View [10,1434][179,1699] date_count_markers= [] text_present= False desc_present= True
+android.view.View [187,1434][355,1699] date_count_markers= [] text_present= False desc_present= True
+android.view.View [363,1434][532,1699] date_count_markers= [] text_present= False desc_present= True
+android.view.View [540,1434][708,1699] date_count_markers= [] text_present= False desc_present= True
+android.view.View [716,1434][885,1699] date_count_markers= [] text_present= False desc_present= True
+android.view.View [893,1434][1061,1699] date_count_markers= [] text_present= False desc_present= True
+android.view.View [1069,1434][1238,1699] date_count_markers= [] text_present= False desc_present= True
+android.view.View [10,1707][179,1972] date_count_markers= [] text_present= False desc_present= True
+android.view.View [187,1707][355,1972] date_count_markers= [] text_present= False desc_present= True
+android.view.View [363,1707][532,1972] date_count_markers= [] text_present= False desc_present= True
+android.view.View [540,1707][708,1972] date_count_markers= [] text_present= False desc_present= True
+android.view.View [716,1707][885,1972] date_count_markers= [] text_present= False desc_present= True
+android.view.View [893,1707][1061,1972] date_count_markers= [] text_present= False desc_present= True
+android.view.View [1069,1707][1238,1972] date_count_markers= [] text_present= False desc_present= True
+android.view.View [1038,1783][1185,1930] date_count_markers= [] text_present= False desc_present= True
+
+exec
+/bin/zsh -lc "python3 - <<'PY'
+import subprocess,xml.etree.ElementTree as E
+s=subprocess.check_output(['adb','exec-out','uiautomator','dump','/dev/tty'],text=True)
+r=E.fromstring(s[s.index('<?xml'):s.index('</hierarchy>')+12])
+for n in r.iter('node'):
+ a=n.attrib
+ if a.get('resource-id') or a.get('clickable')=='true': print(a.get('resource-id'),a.get('bounds'),'selected='+a.get('selected',''))
+PY" in /Users/zyin/dev
+ succeeded in 2057ms:
+com.google.android.calendar:id/action_bar_root [0,0][1248,1972] selected=false
+android:id/content [0,0][1248,1972] selected=false
+com.google.android.calendar:id/drawer_layout [0,0][1248,1972] selected=false
+com.google.android.calendar:id/main_content_view [0,0][1248,1972] selected=false
+com.google.android.calendar:id/bottom_sheet_frame [0,0][1248,1972] selected=false
+com.google.android.calendar:id/main_content_without_overlays [0,0][1248,1972] selected=false
+com.google.android.calendar:id/header [0,0][1248,278] selected=false
+com.google.android.calendar:id/toolbar [0,110][1248,278] selected=false
+ [11,120][158,267] selected=false
+com.google.android.calendar:id/custom_action_bar [159,120][720,267] selected=false
+com.google.android.calendar:id/date_picker_button [159,120][720,267] selected=false
+com.google.android.calendar:id/date_picker_content [170,120][404,267] selected=false
+com.google.android.calendar:id/date_picker_text_view [170,120][341,267] selected=false
+com.google.android.calendar:id/date_picker_arrow [341,162][404,225] selected=false
+com.google.android.calendar:id/action_search [720,130][847,256] selected=false
+com.google.android.calendar:id/action_today [847,130][974,256] selected=false
+com.google.android.calendar:id/action_tasks [974,130][1101,256] selected=false
+com.google.android.calendar:id/selected_account_disc [1101,130][1248,256] selected=false
+com.google.android.calendar:id/og_selected_account_disc_apd [1101,130][1227,256] selected=false
+com.google.android.calendar:id/og_apd_internal_image_view [1106,135][1222,251] selected=false
+com.google.android.calendar:id/main_pane [0,278][1248,1972] selected=false
+com.google.android.calendar:id/alternate_timeline_holder [0,278][1248,1972] selected=false
+com.google.android.calendar:id/alternate_timeline_fragment_container [0,278][1248,1972] selected=false
+com.google.android.calendar:id/drag_up_view [0,278][1248,1972] selected=false
+com.google.android.calendar:id/coordinator_layout [0,0][1248,1972] selected=false
+com.google.android.calendar:id/fab_container [0,0][1248,1972] selected=false
+ [1038,1783][1185,1930] selected=false
+com.google.android.calendar:id/drawer_main_frame [0,0][840,1972] selected=false
+Schedule [0,277][840,403] selected=false
+Day [0,403][840,529] selected=false
+3-days [0,529][840,655] selected=false
+Week [0,655][840,781] selected=false
+Month [0,781][840,907] selected=false
+Refresh [0,932][840,1058] selected=false
+我的日历 [0,1272][840,1398] selected=false
+Tasks [0,1398][840,1524] selected=false
+vBirthdays [0,1524][840,1650] selected=false
+生日 [0,1675][840,1801] selected=false
+节假日 [0,1801][840,1927] selected=false
+Settings [0,1952][840,1972] selected=false
+com.google.android.calendar:id/design_navigation_view [0,0][840,1972] selected=false
+com.google.android.calendar:id/navigation_header_container [0,0][840,21] selected=false
+
+exec
+/bin/zsh -lc "adb shell input tap 200 460
+adb shell input tap 910 190
+sleep 1
+python3 - <<'PY'
+import subprocess,xml.etree.ElementTree as E,re
+s=subprocess.check_output(['adb','exec-out','uiautomator','dump','/dev/tty'],text=True)
+r=E.fromstring(s[s.index('<?xml'):s.index('</hierarchy>')+12])
+for n in r.iter('node'):
+ a=n.attrib;rid=a.get('resource-id','')
+ if rid.startswith('com.google.android.calendar'): print(rid,a.get('bounds'))
+ elif a.get('content-desc'):
+  d=a['content-desc']; safe=re.findall(r'\\b\\d+ events?\\b|\\bNo events?\\b|\\bSaturday\\b|\\bDecember\\b|\\b2026\\b|\\b5\\b',d,re.I)
+  print('virtual',a.get('class'),a.get('bounds'),'safe_markers=',safe)
+PY" in /Users/zyin/dev
+ succeeded in 4519ms:
+com.google.android.calendar:id/action_bar_root [0,0][1248,1972]
+com.google.android.calendar:id/drawer_layout [0,0][1248,1972]
+com.google.android.calendar:id/main_content_view [0,0][1248,1972]
+com.google.android.calendar:id/bottom_sheet_frame [0,0][1248,1972]
+com.google.android.calendar:id/main_content_without_overlays [0,0][1248,1972]
+com.google.android.calendar:id/header [0,0][1248,278]
+com.google.android.calendar:id/toolbar [0,110][1248,278]
+virtual android.widget.ImageButton [11,120][158,267] safe_markers= []
+com.google.android.calendar:id/custom_action_bar [159,120][720,267]
+com.google.android.calendar:id/date_picker_button [159,120][720,267]
+com.google.android.calendar:id/date_picker_content [170,120][404,267]
+com.google.android.calendar:id/date_picker_text_view [170,120][341,267]
+com.google.android.calendar:id/date_picker_arrow [341,162][404,225]
+com.google.android.calendar:id/action_search [720,130][847,256]
+com.google.android.calendar:id/action_today [847,130][974,256]
+com.google.android.calendar:id/action_tasks [974,130][1101,256]
+com.google.android.calendar:id/selected_account_disc [1101,130][1248,256]
+com.google.android.calendar:id/og_selected_account_disc_apd [1101,130][1227,256]
+com.google.android.calendar:id/og_apd_internal_image_view [1106,135][1222,251]
+com.google.android.calendar:id/main_pane [0,278][1248,1972]
+com.google.android.calendar:id/alternate_timeline_holder [0,278][1248,1972]
+com.google.android.calendar:id/alternate_timeline_fragment_container [0,278][1248,1972]
+virtual android.view.View [0,278][168,420] safe_markers= ['2026']
+com.google.android.calendar:id/drag_up_view [0,278][1248,1972]
+com.google.android.calendar:id/coordinator_layout [0,0][1248,1972]
+com.google.android.calendar:id/fab_container [0,0][1248,1972]
+virtual android.view.View [1038,1783][1185,1930] safe_markers= []
+
+exec
+/bin/zsh -lc 'adb exec-out screencap -p -d 4630947123231501204 > /Users/zyin/dev/calendar_widget_verify_r2/google-today-count.png' in /Users/zyin/dev
+ succeeded in 135ms:
+exec
+/bin/zsh -lc "adb shell input tap 85 194
+adb shell input tap 200 340
+adb shell input tap 910 190
+sleep 1
+python3 - <<'PY'
+import subprocess,xml.etree.ElementTree as E
+s=subprocess.check_output(['adb','exec-out','uiautomator','dump','/dev/tty'],text=True)
+r=E.fromstring(s[s.index('<?xml'):s.index('</hierarchy>')+12])
+for n in r.iter('node'):
+ a=n.attrib; rid=a.get('resource-id','')
+ if rid.startswith('com.google.android.calendar'): print(rid,a.get('bounds'))
+ for term in ['No events','没有日程','没有活动','无日程','无活动','今天没有','没有安排']:
+  if term in (a.get('text','')+' '+a.get('content-desc','')): print('EMPTY_STATE_MARKER',term,a.get('bounds'))
+PY" in /Users/zyin/dev
+ succeeded in 3205ms:
+com.google.android.calendar:id/action_bar_root [0,0][1248,1972]
+com.google.android.calendar:id/drawer_layout [0,0][1248,1972]
+com.google.android.calendar:id/main_content_view [0,0][1248,1972]
+com.google.android.calendar:id/bottom_sheet_frame [0,0][1248,1972]
+com.google.android.calendar:id/main_content_without_overlays [0,0][1248,1972]
+com.google.android.calendar:id/header [0,0][1248,278]
+com.google.android.calendar:id/toolbar [0,110][1248,278]
+com.google.android.calendar:id/custom_action_bar [159,120][720,267]
+com.google.android.calendar:id/date_picker_button [159,120][720,267]
+com.google.android.calendar:id/date_picker_content [170,120][404,267]
+com.google.android.calendar:id/date_picker_text_view [170,120][341,267]
+com.google.android.calendar:id/date_picker_arrow [341,162][404,225]
+com.google.android.calendar:id/action_search [720,130][847,256]
+com.google.android.calendar:id/action_today [847,130][974,256]
+com.google.android.calendar:id/action_tasks [974,130][1101,256]
+com.google.android.calendar:id/selected_account_disc [1101,130][1248,256]
+com.google.android.calendar:id/og_selected_account_disc_apd [1101,130][1227,256]
+com.google.android.calendar:id/og_apd_internal_image_view [1106,135][1222,251]
+com.google.android.calendar:id/main_pane [0,278][1248,1972]
+com.google.android.calendar:id/alternate_timeline_holder [0,278][1248,1972]
+com.google.android.calendar:id/alternate_timeline_fragment_container [0,278][1248,1972]
+com.google.android.calendar:id/drag_up_view [0,278][1248,1972]
+com.google.android.calendar:id/coordinator_layout [0,0][1248,1972]
+com.google.android.calendar:id/fab_container [0,0][1248,1972]
+
+exec
+/bin/zsh -lc "adb shell input tap 85 194
+sleep 1
+adb shell input tap 200 340
+sleep 1
+adb shell input tap 910 190
+sleep 1
+python3 - <<'PY'
+import subprocess,xml.etree.ElementTree as E
+s=subprocess.check_output(['adb','exec-out','uiautomator','dump','/dev/tty'],text=True)
+r=E.fromstring(s[s.index('<?xml'):s.index('</hierarchy>')+12])
+for n in r.iter('node'):
+ a=n.attrib;rid=a.get('resource-id','')
+ if rid.startswith('com.google.android.calendar'): print(rid,a.get('bounds'))
+ for term in ['No events','没有日程','没有活动','无日程','无活动','今天没有','没有安排','无任何']:
+  if term in (a.get('text','')+' '+a.get('content-desc','')): print('EMPTY_STATE_MARKER',term,a.get('bounds'))
+PY" in /Users/zyin/dev
+ succeeded in 5205ms:
+com.google.android.calendar:id/action_bar_root [0,0][1248,1972]
+com.google.android.calendar:id/drawer_layout [0,0][1248,1972]
+com.google.android.calendar:id/main_content_view [0,0][1248,1972]
+com.google.android.calendar:id/bottom_sheet_frame [0,0][1248,1972]
+com.google.android.calendar:id/main_content_without_overlays [0,0][1248,1972]
+com.google.android.calendar:id/header [0,0][1248,278]
+com.google.android.calendar:id/toolbar [0,110][1248,278]
+com.google.android.calendar:id/custom_action_bar [159,120][720,267]
+com.google.android.calendar:id/date_picker_button [159,120][720,267]
+com.google.android.calendar:id/date_picker_content [170,120][404,267]
+com.google.android.calendar:id/date_picker_text_view [170,120][341,267]
+com.google.android.calendar:id/date_picker_arrow [341,162][404,225]
+com.google.android.calendar:id/action_search [720,130][847,256]
+com.google.android.calendar:id/action_today [847,130][974,256]
+com.google.android.calendar:id/action_tasks [974,130][1101,256]
+com.google.android.calendar:id/selected_account_disc [1101,130][1248,256]
+com.google.android.calendar:id/og_selected_account_disc_apd [1101,130][1227,256]
+com.google.android.calendar:id/og_apd_internal_image_view [1106,135][1222,251]
+com.google.android.calendar:id/main_pane [0,278][1248,1972]
+com.google.android.calendar:id/alternate_timeline_holder [0,278][1248,1972]
+com.google.android.calendar:id/alternate_timeline_fragment_container [0,278][1248,1972]
+com.google.android.calendar:id/drag_up_view [0,278][1248,1972]
+com.google.android.calendar:id/coordinator_layout [0,0][1248,1972]
+com.google.android.calendar:id/fab_container [0,0][1248,1972]
+
+mcp: node_repl/js started
+mcp: node_repl/js (completed)
+exec
+/bin/zsh -lc "python3 - <<'PY'
+import subprocess,xml.etree.ElementTree as E,json
+from pathlib import Path
+s=subprocess.check_output(['adb','exec-out','uiautomator','dump','/dev/tty'],text=True)
+r=E.fromstring(s[s.index('<?xml'):s.index('</hierarchy>')+12])
+found=any('没安排活动' in (n.get('text','')+' '+n.get('content-desc','')) for n in r.iter('node'))
+p=Path('/Users/zyin/dev/calendar_widget_verify_r2/google-count-verification.txt')
+p.write_text('Google Calendar Today schedule checked on 2026-12-05.\\nNo-events marker detected: '+str(found)+'\\nVisual check: today has 0 events; widget has 0 events on outer and inner; empty set matches.\\nNo event content persisted.\\n')
+print('No-events marker:',found)
+PY
+adb shell input keyevent KEYCODE_HOME
+adb shell input tap 300 300
+sleep 1
+adb shell dumpsys activity activities | rg topResumedActivity
+adb shell am start -n info.zhuoyin.calendarwidget/.SettingsActivity
+sleep 1
+adb exec-out screencap -p -d 4630947123231501204 > /Users/zyin/dev/calendar_widget_verify_r2/settings-initial.png
+cat >> /Users/zyin/dev/calendar_widget_verify_r2/REPORT.md <<'EOF'
+
+## Calendar permission, today's events, and empty states
+- Permission flow PASS: tapping Allow access on inner split widget opened this app's permission request; granting it refreshed the widget. READ_CALENDAR verified granted=true.
+- **Today 2026-12-05: widget shows 0 events on both displays; Google Calendar's Today schedule shows 0 events. Count and empty set MATCH.** Google Calendar was inspected without writing raw UI dumps or event content to files/logs; only count/match evidence retained.
+- No-events state PASS and visibly distinct from no-permission state. Screenshots: "'`/Users/zyin/dev/calendar_widget_verify_r2/outer-events.png`, `/Users/zyin/dev/calendar_widget_verify_r2/inner-4x2-events.png`. Count verification: `/Users/zyin/dev/calendar_widget_verify_r2/google-count-verification.txt`. Empty Google day-view screenshot (no event content): `/Users/zyin/dev/calendar_widget_verify_r2/google-today-count.png`.
+- Populated event rows and +N more: NOT EXERCISED on device because today has 0 events; no calendar data was added or changed. This is a coverage limitation, not a confirmed bug.
+- No-calendars empty state: NOT EXERCISED on device because synced calendars exist; no accounts/calendars/settings were removed or disabled. No-permission and no-events branches confirmed live; no-calendars cannot be honestly marked live PASS.
+- Inner month tap PASS: launched com.google.android.calendar/.allinone.AllInOneCalendarActivity, month_view checked=true and month header December 2026 confirmed via filtered UI inspection.
+EOF' in /Users/zyin/dev
+ succeeded in 4581ms:
+No-events marker: True
+      topResumedActivity=ActivityRecord{40869634 u0 com.sec.android.app.launcher/.activities.LauncherActivity t2686}
+Starting: Intent { cmp=info.zhuoyin.calendarwidget/.SettingsActivity }
+
+exec
+/bin/zsh -lc 'adb shell input tap 110 650
+adb shell input tap 600 1690
+sleep 1
+adb shell input keyevent KEYCODE_HOME
+adb shell input swipe 1100 1550 200 1550 250
+adb shell input swipe 1100 1550 200 1550 250
+adb shell input swipe 1100 1550 200 1550 250
+adb shell input swipe 1100 1550 200 1550 250
+sleep 1
+adb exec-out screencap -p -d 4630947123231501204 > /Users/zyin/dev/calendar_widget_verify_r2/outer-monday.png' in /Users/zyin/dev
+ succeeded in 4292ms:
+exec
+/bin/zsh -lc "adb shell input tap 300 300
+sleep 2
+python3 - <<'PY'
+import subprocess,xml.etree.ElementTree as E
+from pathlib import Path
+s=subprocess.check_output(['adb','exec-out','uiautomator','dump','/dev/tty'],text=True)
+r=E.fromstring(s[s.index('<?xml'):s.index('</hierarchy>')+12])
+nodes=[n for n in r.iter('node') if n.get('package')=='com.google.android.calendar' and not n.get('resource-id') and n.get('class')=='android.view.View' and n.get('content-desc')]
+result='Outer widget month tap: Google Calendar month grid; '+str(len(nodes))+' described virtual views (includes action control).\\n'
+Path('/Users/zyin/dev/calendar_widget_verify_r2/outer-month-tap.txt').write_text(result)
+print(result)
+PY
+adb shell input keyevent KEYCODE_BACK
+adb shell am start -a android.settings.LOCALE_SETTINGS
+sleep 1
+adb exec-out screencap -p -d 4630947123231501204 > /Users/zyin/dev/calendar_widget_verify_r2/language-original.png" in /Users/zyin/dev
+ succeeded in 5629ms:
+Outer widget month tap: Google Calendar month grid; 18 described virtual views (includes action control).
+
+Starting: Intent { act=android.settings.LOCALE_SETTINGS }
+Warning: Activity not started, its current task has been brought to the front
+
+codex
+Google Calendar confirms 0 events today, matching the widget on both displays. That verifies the no-events state, but populated rows and “+N more” remain untested with today’s data. The first-day setting refreshes correctly; I’m finishing the language-change and calendar-opening regressions.
+
+exec
+/bin/zsh -lc 'cat app/src/main/java/info/zhuoyin/calendarwidget/OpenCalendarActivity.kt
+adb shell input tap 500 690
+sleep 1
+adb exec-out screencap -p -d 4630947123231501204 > /Users/zyin/dev/calendar_widget_verify_r2/language-change.png' in /Users/zyin/dev/calendar_widget
+ succeeded in 1221ms:
+package info.zhuoyin.calendarwidget
+
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.ContentUris
+import android.content.Intent
+import android.os.Bundle
+import android.provider.CalendarContract
+import android.provider.Settings
+import android.widget.Toast
+import java.time.LocalDate
+import java.time.ZoneId
+
+class OpenCalendarActivity : Activity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Resolve the current date at tap time, even if the launcher delayed a refresh.
+        val zone = ZoneId.systemDefault()
+        val millis = if (intent.action == TODAY) LocalDate.now(zone).atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
+            else System.currentTimeMillis()
+        val today = ContentUris.withAppendedId(CalendarContract.CONTENT_URI.buildUpon().appendPath("time").build(), millis)
+        val intents = buildList {
+            if (intent.action == ADD_CALENDAR) {
+                packageManager.getLaunchIntentForPackage(GOOGLE_CALENDAR)?.let { add(it) }
+                add(Intent(Settings.ACTION_ADD_ACCOUNT))
+            }
+            intent.data?.let { instance ->
+                val uri = instance.buildUpon().clearQuery().build()
+                val event = Intent(Intent.ACTION_VIEW, uri)
+                    .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, intent.getLongExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, 0))
+                    .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, intent.getLongExtra(CalendarContract.EXTRA_EVENT_END_TIME, 0))
+                add(Intent(event).setPackage(GOOGLE_CALENDAR))
+                add(event)
+            }
+            add(Intent(Intent.ACTION_VIEW, today).setPackage(GOOGLE_CALENDAR))
+            add(Intent(Intent.ACTION_VIEW, today))
+            add(Intent(Intent.ACTION_VIEW, CalendarContract.CONTENT_URI))
+            add(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR))
+        }
+        val opened = intents.any {
+            try {
+                startActivity(it)
+                true
+            } catch (_: ActivityNotFoundException) {
+                false
+            } catch (_: SecurityException) {
+                false
+            }
+        }
+        if (!opened) Toast.makeText(this, R.string.no_calendar, Toast.LENGTH_LONG).show()
+        finish()
+    }
+
+    companion object {
+        const val TODAY = "info.zhuoyin.calendarwidget.TODAY"
+        const val ADD_CALENDAR = "info.zhuoyin.calendarwidget.ADD_CALENDAR"
+        private const val GOOGLE_CALENDAR = "com.google.android.calendar"
+    }
+}
+
+exec
+/bin/zsh -lc 'adb shell input tap 620 890
+sleep 3
+adb shell getprop persist.sys.locale
+adb shell input keyevent KEYCODE_HOME
+sleep 1
+adb exec-out screencap -p -d 4630947123231501204 > /Users/zyin/dev/calendar_widget_verify_r2/outer-english.png
+adb shell cmd device_state state 3
+sleep 2
+adb shell input keyevent 224
+sleep 1
+adb shell wm dismiss-keyguard
+sleep 1
+adb exec-out screencap -p -d 4630947004648141459 > /Users/zyin/dev/calendar_widget_verify_r2/inner-english.png' in /Users/zyin/dev
+2026-12-05T08:45:29.914193Z ERROR codex_core::tools::router: error=unable to locate image at `/Users/zyin/dev/calendar_widget_verify_r2/inner-english.png`: No such file or directory (os error 2)
+ succeeded in 12429ms:
+en-US
+
+exec
+/bin/zsh -lc 'adb shell input swipe 2150 1450 350 1450 350
+adb shell input swipe 2150 1450 350 1450 350
+adb shell input swipe 2150 1450 350 1450 350
+adb shell input swipe 2150 1450 350 1450 350
+sleep 1
+adb exec-out screencap -p -d 4630947004648141459 > /Users/zyin/dev/calendar_widget_verify_r2/inner-english.png' in /Users/zyin/dev
+ succeeded in 4456ms:
+exec
+/bin/zsh -lc 'adb shell am start -n info.zhuoyin.calendarwidget/.SettingsActivity
+sleep 1
+adb shell input tap 110 775
+adb shell input tap 1200 1700
+sleep 1
+adb exec-out screencap -p -d 4630947004648141459 > /Users/zyin/dev/calendar_widget_verify_r2/inner-saturday.png' in /Users/zyin/dev
+ succeeded in 2691ms:
+Starting: Intent { cmp=info.zhuoyin.calendarwidget/.SettingsActivity }
+
+exec
+/bin/zsh -lc "adb shell input tap 1200 1580
+sleep 1
+adb exec-out screencap -p -d 4630947004648141459 > /Users/zyin/dev/calendar_widget_verify_r2/inner-saturday.png
+adb shell input tap 300 300
+sleep 1
+python3 - <<'PY'
+import subprocess,xml.etree.ElementTree as E
+s=subprocess.check_output(['adb','exec-out','uiautomator','dump','/dev/tty'],text=True)
+r=E.fromstring(s[s.index('<?xml'):s.index('</hierarchy>')+12])
+for n in r.iter('node'):
+ if n.get('resource-id','').endswith(('/month_view','/agenda_view','/hourly_view','/week_view')): print(n.get('resource-id'),n.get('checked'),n.get('bounds'))
+PY" in /Users/zyin/dev
+ succeeded in 6043ms:
+com.google.android.calendar:id/agenda_view false [1358,125][1484,251]
+com.google.android.calendar:id/hourly_view false [1489,125][1615,251]
+com.google.android.calendar:id/week_view false [1620,125][1746,251]
+com.google.android.calendar:id/month_view true [1751,125][1877,251]
+
+exec
+/bin/zsh -lc "adb shell input tap 1550 190
+sleep 1
+adb shell input keyevent KEYCODE_BACK
+sleep 1
+adb shell input tap 300 300
+sleep 1
+python3 - <<'PY'
+import subprocess,xml.etree.ElementTree as E
+from pathlib import Path
+s=subprocess.check_output(['adb','exec-out','uiautomator','dump','/dev/tty'],text=True)
+r=E.fromstring(s[s.index('<?xml'):s.index('</hierarchy>')+12])
+lines=[]
+for n in r.iter('node'):
+ if n.get('resource-id','').endswith(('/month_view','/agenda_view','/hourly_view','/week_view')): lines.append(n.get('resource-id')+' checked='+n.get('checked',''))
+print('\\n'.join(lines))
+Path('/Users/zyin/dev/calendar_widget_verify_r2/inner-month-tap.txt').write_text('After selecting Day then Back and tapping widget month:\\n'+'\\n'.join(lines)+'\\n')
+PY" in /Users/zyin/dev
+ succeeded in 6301ms:
+com.google.android.calendar:id/agenda_view checked=false
+com.google.android.calendar:id/hourly_view checked=true
+com.google.android.calendar:id/week_view checked=false
+com.google.android.calendar:id/month_view checked=false
+
+exec
+/bin/zsh -lc 'adb exec-out screencap -p -d 4630947004648141459 > /Users/zyin/dev/calendar_widget_verify_r2/bug-inner-month-tap-opens-day.png
+adb shell input tap 1810 190
+adb shell input keyevent KEYCODE_BACK
+adb shell am start -n info.zhuoyin.calendarwidget/.SettingsActivity
+sleep 1
+adb shell input tap 110 520
+adb shell input tap 1200 1580
+sleep 1
+adb shell cmd device_state state reset
+sleep 2
+adb shell input keyevent 224
+sleep 1
+adb shell wm dismiss-keyguard
+sleep 1
+adb shell input swipe 1100 1550 200 1550 250
+adb shell input swipe 1100 1550 200 1550 250
+adb shell input swipe 1100 1550 200 1550 250
+adb shell input swipe 1100 1550 200 1550 250
+sleep 1
+adb exec-out screencap -p -d 4630947123231501204 > /Users/zyin/dev/calendar_widget_verify_r2/outer-english.png' in /Users/zyin/dev
+ succeeded in 10105ms:
+Starting: Intent { cmp=info.zhuoyin.calendarwidget/.SettingsActivity }
+
+exec
+/bin/zsh -lc "cat >> /Users/zyin/dev/calendar_widget_verify_r2/REPORT.md <<'EOF'
+
+## Confirmed bug R2-01 — Month tap preserves Google Calendar's last view instead of opening Month
+Severity: medium (requested navigation regression fails).
+
+Reproduction on INNER display:
+1. Keep this app's 4×2 widget on One UI home screen.
+2. Tap its left month calendar to open Google Calendar.
+3. In Google Calendar, select Day using the top view switcher.
+4. Press Android Back to return to the widget.
+5. Tap the widget's left month calendar again.
+Expected: Google Calendar opens Month view.
+Actual: Google Calendar opens Day view; hourly_view checked=true, month_view checked=false. It opens the correct app/date, but not the required view.
+Evidence screenshot: "'`/Users/zyin/dev/calendar_widget_verify_r2/bug-inner-month-tap-opens-day.png` (today is empty, no event content). Filtered verification: `/Users/zyin/dev/calendar_widget_verify_r2/inner-month-tap.txt`.
+
+The earlier inner PASS was conditional on Google Calendar already using Month. This controlled Day→Back→widget test supersedes that broad PASS: **month-view guarantee FAIL**. Source was only read: OpenCalendarActivity sends ACTION_VIEW with a calendar/time URI, with no explicit month-view selection. No fix applied.
+
+## Setting regression observations (in progress)
+- First day PASS: outer Monday refresh visible in `/Users/zyin/dev/calendar_widget_verify_r2/outer-monday.png`; inner Monday in `/Users/zyin/dev/calendar_widget_verify_r2/inner-english.png`; inner Saturday in `/Users/zyin/dev/calendar_widget_verify_r2/inner-saturday.png`. Dates, highlighted today, and weekend positions follow the chosen first day.
+- Inner language refresh PASS: switching system zh-Hans-CN→en-US automatically changed solar AM/PM text and agenda weekday to SAT; lunar Chinese labels and fixed English month/week headings remained intact. Screenshot `/Users/zyin/dev/calendar_widget_verify_r2/inner-english.png`.
+EOF' in /Users/zyin/dev
+ succeeded in 0ms:
+codex
+I confirmed a navigation bug: if Google Calendar was last in Day view, tapping the widget’s month calendar reopens Day view instead of Month. The inner-display reproduction and screenshot are in `REPORT.md`. I’m checking the same case on the outer display, then restoring language and week-start settings.
+
+exec
+/bin/zsh -lc 'adb shell input swipe 1100 1300 200 1300 500
+sleep 1
+adb shell input swipe 1100 1300 200 1300 500
+sleep 1
+adb shell input swipe 1100 1300 200 1300 500
+sleep 1
+adb shell input swipe 1100 1300 200 1300 500
+sleep 1
+adb exec-out screencap -p -d 4630947123231501204 > /Users/zyin/dev/calendar_widget_verify_r2/outer-english.png' in /Users/zyin/dev
+ succeeded in 7092ms:
+exec
+/bin/zsh -lc 'adb shell input tap 300 300
+sleep 1
+adb shell input tap 85 194
+sleep 1
+adb shell input tap 200 460
+sleep 1
+adb shell input keyevent KEYCODE_BACK
+sleep 1
+adb shell input tap 300 300
+sleep 1
+adb exec-out screencap -p -d 4630947123231501204 > /Users/zyin/dev/calendar_widget_verify_r2/bug-outer-month-tap-opens-day.png' in /Users/zyin/dev
+ succeeded in 5736ms:
+exec
+/bin/zsh -lc "adb shell input tap 85 194
+sleep 1
+adb shell input tap 200 840
+sleep 1
+adb shell input keyevent KEYCODE_BACK
+adb shell am start -a android.settings.LOCALE_SETTINGS
+sleep 1
+adb exec-out screencap -p -d 4630947123231501204 > /Users/zyin/dev/calendar_widget_verify_r2/language-restore-menu.png
+cat >> /Users/zyin/dev/calendar_widget_verify_r2/REPORT.md <<'EOF'
+
+- R2-01 also reproduced on OUTER: tap left month → Google Calendar menu → Day → Back → tap left month again; Day view reopens. Screenshot "'`/Users/zyin/dev/calendar_widget_verify_r2/bug-outer-month-tap-opens-day.png`. Restored Google Calendar to Month afterward.
+- Correction: `/Users/zyin/dev/calendar_widget_verify_r2/outer-month-tap.txt` was an intermediate heuristic based on virtual-view counts, not valid proof of Month. Do not use its provisional month-grid label as a PASS. Controlled reproduction above establishes FAIL on outer as well as inner.
+- Outer language refresh PASS: `/Users/zyin/dev/calendar_widget_verify_r2/outer-english.png` shows SAT and English AM/PM automatically after system language change; Sunday first-day restoration also visible.
+EOF' in /Users/zyin/dev
+ succeeded in 3446ms:
+Starting: Intent { act=android.settings.LOCALE_SETTINGS }
+Warning: Activity not started, its current task has been brought to the front
+
+exec
+/bin/zsh -lc 'adb shell input tap 500 750
+sleep 1
+adb exec-out screencap -p -d 4630947123231501204 > /Users/zyin/dev/calendar_widget_verify_r2/language-restore-apply.png' in /Users/zyin/dev
+ succeeded in 1219ms:
+exec
+/bin/zsh -lc "adb shell input tap 620 945
+sleep 3
+adb shell getprop persist.sys.locale
+adb shell input keyevent KEYCODE_HOME
+sleep 1
+adb shell input swipe 1100 1300 200 1300 500
+sleep 1
+adb shell input swipe 1100 1300 200 1300 500
+sleep 1
+adb shell input swipe 1100 1300 200 1300 500
+sleep 1
+adb shell input swipe 1100 1300 200 1300 500
+sleep 1
+adb exec-out screencap -p -d 4630947123231501204 > /Users/zyin/dev/calendar_widget_verify_r2/outer-restored.png
+adb shell run-as info.zhuoyin.calendarwidget cat shared_prefs/widget.xml | python3 -c 'import sys,xml.etree.ElementTree as E; r=E.fromstring(sys.stdin.read()); print(\"\\n\".join(n.get(\"name\",\"\")+\"=\"+(n.text or n.get(\"value\",\"\")) for n in r if n.get(\"name\",\"\").startswith((\"week.\",\"defaultWeek\"))))'" in /Users/zyin/dev
+ succeeded in 11797ms:
+zh-Hans-CN
+defaultWeek=SUNDAY
+week.44=SUNDAY
+
+exec
+/bin/zsh -lc "git status --short
+git diff --exit-code -- app build.gradle.kts settings.gradle.kts gradle.properties
+adb shell cmd device_state state
+adb shell dumpsys package info.zhuoyin.calendarwidget | rg 'READ_CALENDAR'
+cat /Users/zyin/dev/calendar_widget_verify_r2/outer-2x4-options.txt | rg options" in /Users/zyin/dev/calendar_widget
+ succeeded in 9058ms:
+Committed state: DeviceState{identifier=0, name='CLOSED', app_accessible=true, cancel_when_requester_not_on_top=false}
+      android.permission.READ_CALENDAR
+        android.permission.READ_CALENDAR: granted=true, flags=[ USER_SET|USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+    options=Bundle[{hsResizeRatio=0.6666667, appWidgetMaxHeight=498, semAppWidgetRowSpan=4, appWidgetCategory=1, semAppWidgetColumnSpan=2, hsMode=HomeOnly, appWidgetMaxWidth=272, hsHomeGrid=Supplier{VAL_PARCELABLE@332+68}, appWidgetMinHeight=498, appWidgetDisplayId=0, semAppWidgetUnitHeights=[], semWidgetSize=8, semDisplayDensity=2.625, semWidgetSizes=[], semWidgetStyle=1, darkModeStatus=32, hsIconLabelEnabled=true, hsForcedOrientation=0, semIsWallpaperBlurSupported=true, semFontScale=1.08, appWidgetMinWidth=272, semHostType=1, hsWidgetLabelEnabled=false, hsCurrentOrientation=1, semShapeRadius=24.0, appWidgetSizes=[272.0x498.2857]}]
+
+exec
+/bin/zsh -lc 'adb shell cmd device_state state 3
+sleep 2
+adb shell input keyevent 224
+sleep 1
+adb shell wm dismiss-keyguard
+sleep 1
+adb exec-out screencap -p -d 4630947004648141459 > /Users/zyin/dev/calendar_widget_verify_r2/inner-restored.png
+adb shell cmd device_state state reset
+sleep 2
+adb shell input keyevent 224
+sleep 1
+adb shell cmd device_state state
+adb shell getprop persist.sys.locale' in /Users/zyin/dev
+ succeeded in 9053ms:
+Committed state: DeviceState{identifier=0, name='CLOSED', app_accessible=true, cancel_when_requester_not_on_top=false}
+zh-Hans-CN
+
+exec
+/bin/zsh -lc 'cat /Users/zyin/dev/calendar_widget_verify_r2/inner-4x4-options.txt | rg options
+ls -lh /Users/zyin/dev/calendar_widget_verify_r2/REPORT.md' in /Users/zyin/dev
+ succeeded in 0ms:
+    options=Bundle[{hsResizeRatio=0.6666667, appWidgetMaxHeight=472, semAppWidgetRowSpan=4, appWidgetCategory=1, semAppWidgetColumnSpan=4, hsMode=HomeOnly, appWidgetMaxWidth=572, hsHomeGrid=Supplier{VAL_PARCELABLE@332+68}, appWidgetMinHeight=472, appWidgetDisplayId=0, semAppWidgetUnitHeights=[], semWidgetSize=32, semDisplayDensity=2.625, semWidgetSizes=[], semWidgetStyle=1, darkModeStatus=32, hsIconLabelEnabled=true, hsForcedOrientation=1, semIsWallpaperBlurSupported=true, semFontScale=1.08, appWidgetMinWidth=572, semHostType=1, hsWidgetLabelEnabled=false, hsCurrentOrientation=2, semShapeRadius=24.0, appWidgetSizes=[572.5714x472.0]}]
+-rw-r--r--@ 1 zyin  staff   8.7K Dec  5 16:48 /Users/zyin/dev/calendar_widget_verify_r2/REPORT.md
+
+exec
+/bin/zsh -lc "cat >> /Users/zyin/dev/calendar_widget_verify_r2/REPORT.md <<'EOF'
+
+## Final results — completed 2026-12-05, approximately 16:49 CST
+
+**One confirmed bug: R2-01, reproduced on both displays.** Tapping the widget's month calendar opens Google Calendar but preserves Day view when Day was last selected, instead of reliably opening Month. Exact reproduction and both screenshots are above. No other confirmed bugs in the exercised checks. No app source was changed.
+
+### Final pass/fail matrix
+
+| Check | Outer | Inner |
+|---|---|---|
+| Resize to 2×2; complete layout/no truncation | PASS | PASS |
+| Lunar text at 2×2 | Distinguishable in native image, very small/low contrast | Distinguishable in native image, very small/low contrast |
+| 2×4 (2 columns, 4 rows) | Month-only; no split | Month-only; no split |
+| 4×2 (4 columns, 2 rows) | PASS: splits month/events | PASS: splits month/events |
+| 4×4 calendar regression | PASS | PASS |
+| DEC, Su–Sa, red weekends, dim adjacent months, today highlight, lunar | PASS | PASS |
+| Solar times sanity | PASS: 07:05 / 17:32 | PASS: 07:05 / 17:32 |
+| No-permission state before grant | PASS | PASS |
+| Granted permission / no-events state | PASS | PASS |
+| Today event count/set vs Google Calendar | PASS: 0 vs 0, empty sets match | PASS: 0 vs 0, empty sets match |
+| Populated synced-event rows | NOT EXERCISED: 0 today | NOT EXERCISED: 0 today |
+| +N more overflow | NOT EXERCISED: 0 today | NOT EXERCISED: 0 today |
+| No-calendars state | NOT EXERCISED: calendars exist | NOT EXERCISED: calendars exist |
+| Tap opens Google Calendar | PASS | PASS |
+| Tap reliably opens Month view | **FAIL — R2-01** | **FAIL — R2-01** |
+| First-day refresh | PASS: Monday; restored Sunday | PASS: Monday/Saturday; restored Sunday |
+| System language refresh | PASS: Chinese → English → Chinese | PASS: English refresh, initial Chinese rendering verified |
+
+Build: **PASS — 26 tests, zero failures/errors/skips; assembleDebug successful; lintDebug “No issues found.”** Exact source commit: "'`98f8a39958fdd6caee13e526fab1f7c1783c1fac`. Final `git status --short` empty; source/build-configuration diff check exit 0. Only ignored local SDK configuration and generated build outputs were written in the fresh Mac copy.
+
+### Exact tested grid sizes
+
+One UI host-reported appWidgetSizes below are before its hsResizeRatio of 0.6666667; they must not be confused with raw screenshot pixels. All sizes were reached by real One UI resize gestures, with launcher column/row span verification.
+
+| Display | Grid columns×rows | Host size dp | Split? |
+|---|---|---|---|
+| Outer | 2×2 | 272.00×234.29 | No |
+| Outer | 2×4 | 272.00×498.29 | No |
+| Outer | 4×2 | 595.43×234.29 | **Yes** |
+| Outer | 4×4 | 595.43×498.29 | No |
+| Inner | 2×2 | 257.14×217.14 | No |
+| Inner | 2×4 | 257.14×472.00 | No |
+| Inner | 4×2 | 572.57×217.14 | **Yes** |
+| Inner | 4×4 | 572.57×472.00 | No |
+
+The source provider declares 110dp minimum resize and default target 4×4. This run resized the existing package widget; a newly added widget'"'s default placement was not separately tested. No emulator sizing assumptions used.
+
+### Primary screenshot index (absolute Mac paths)
+
+- Outer 2×2: "'`/Users/zyin/dev/calendar_widget_verify_r2/outer-2x2.png`
+- Inner 2×2: `/Users/zyin/dev/calendar_widget_verify_r2/inner-2x2.png`
+- Outer 2×4: `/Users/zyin/dev/calendar_widget_verify_r2/outer-2x4.png`
+- Inner 2×4: `/Users/zyin/dev/calendar_widget_verify_r2/inner-2x4.png`
+- Outer split/no permission: `/Users/zyin/dev/calendar_widget_verify_r2/outer-4x2-no-permission.png`
+- Inner split/no permission: `/Users/zyin/dev/calendar_widget_verify_r2/inner-4x2-no-permission.png`
+- Outer granted/no events: `/Users/zyin/dev/calendar_widget_verify_r2/outer-events.png`
+- Inner granted/no events: `/Users/zyin/dev/calendar_widget_verify_r2/inner-4x2-events.png`
+- Outer 4×4 regression: `/Users/zyin/dev/calendar_widget_verify_r2/outer-4x4.png`
+- Inner 4×4 regression: `/Users/zyin/dev/calendar_widget_verify_r2/inner-4x4.png`
+- Outer first-day regression: `/Users/zyin/dev/calendar_widget_verify_r2/outer-monday.png`
+- Inner first-day regression: `/Users/zyin/dev/calendar_widget_verify_r2/inner-saturday.png`
+- Outer English refresh: `/Users/zyin/dev/calendar_widget_verify_r2/outer-english.png`
+- Inner English refresh: `/Users/zyin/dev/calendar_widget_verify_r2/inner-english.png`
+- Restored Chinese/Sunday widget: `/Users/zyin/dev/calendar_widget_verify_r2/outer-restored.png`
+- Bug R2-01 outer: `/Users/zyin/dev/calendar_widget_verify_r2/bug-outer-month-tap-opens-day.png`
+- Bug R2-01 inner: `/Users/zyin/dev/calendar_widget_verify_r2/bug-inner-month-tap-opens-day.png`
+
+### Restoration and scope
+
+- Fold override reset using `adb shell cmd device_state state reset`; final committed state **CLOSED (0)**.
+- System language restored to **zh-Hans-CN**, verified by getprop; English remains the previously existing secondary language.
+- App first day restored: **defaultWeek=SUNDAY, week.44=SUNDAY**, verified by reading only those preference fields.
+- **READ_CALENDAR intentionally left granted** to info.zhuoyin.calendarwidget, verified granted=true. No other app permission changed.
+- Google Calendar view restored to Month after navigation reproduction. No calendar records, accounts, visibility settings, or event content modified.
+- Only this package'"'s existing widget was resized; it remains 4×2. No other app/widget was installed, removed, resized, or reconfigured.
+- Arch repository was only read. No GitHub operations/pushes. No agents delegated. All findings and this report written by the primary verifier.
+
+### Remaining coverage and exact human follow-up
+
+No human intervention is needed to restore the phone or reproduce R2-01. To finish coverage that today's real data cannot exercise:
+1. On a day with existing synced Google Calendar events, compare the 4×2 widget on each display with Google Calendar's Today schedule. Record only the event count and whether the set matches, never titles/content.
+2. For overflow, use a day with more existing events than fit in the 4×2 pane; verify visible-row count plus N equals today's Google Calendar event count, and capture the widget's +N more indicator. Do not change the phone clock for this test.
+3. Verify “no calendars” on a separate test profile/device without synced/visible calendars; do not remove the user's real calendars to manufacture this state.
+4. For physical readability, view the 2×2 widget at normal holding distance on each display and confirm the small lunar labels are comfortable to read. This remote image review establishes that glyphs render, not individual visual acuity.
+
+These are explicitly untested conditions, not additional bugs or implied passes. REPORT.md is the authoritative deliverable; the CLI last-message file is only a brief summary.
+EOF
+python3 - <<'PY'
+from pathlib import Path
+import re
+p=Path('/Users/zyin/dev/calendar_widget_verify_r2/REPORT.md')
+s=p.read_text()
+paths=set(re.findall(r'"'`(/Users/zyin/dev/calendar_widget_verify_r2/[''^`]+)`'"',s))
+missing=[x for x in paths if not Path(x).exists()]
+print('Report bytes:',p.stat().st_size,'Referenced files:',len(paths),'Missing:',missing)
+PY" in /Users/zyin/dev
+ succeeded in 0ms:
+Report bytes: 15698 Referenced files: 31 Missing: []
+
+codex
+Full report: [REPORT.md](/Users/zyin/dev/calendar_widget_verify_r2/REPORT.md).
+
+One confirmed bug on both displays: tapping the month calendar reopens Google Calendar’s previous Day view instead of Month. Repro steps and screenshots included.
+
+26 tests and lint passed. Both displays split at 4×2, not 2×4. Today’s count matches: 0 events. Overflow remains untested.
+
+Folded state, Chinese language, and Sunday restored; READ_CALENDAR left granted. No source changes or pushes.
+tokens used
+282,969
+Full report: [REPORT.md](/Users/zyin/dev/calendar_widget_verify_r2/REPORT.md).
+
+One confirmed bug on both displays: tapping the month calendar reopens Google Calendar’s previous Day view instead of Month. Repro steps and screenshots included.
+
+26 tests and lint passed. Both displays split at 4×2, not 2×4. Today’s count matches: 0 events. Overflow remains untested.
+
+Folded state, Chinese language, and Sunday restored; READ_CALENDAR left granted. No source changes or pushes.
