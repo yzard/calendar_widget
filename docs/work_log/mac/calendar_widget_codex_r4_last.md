@@ -1,4 +1,4 @@
-[Full report](calendar_widget_verify_r4/REPORT.md)
+[Full report](calendar_widget_r4_REPORT.md)
 
 - Sync, build, **42 tests**, lint, and replacement install passed.
 - On-device verification is **partial**: PIN lock blocked remaining checks.
