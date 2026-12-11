@@ -1,0 +1,8 @@
+lunar-after-inner-2x2-en (564, 598) ['DECEMBER'] ['SUN'] ['07:04'] [] 35
+lunar-after-inner-110dp-en (248, 248) ['DECEMBER'] ['SUN'] ['07:04'] [] 35
+widget-inner-110dp-en-hidden-lunar-six-rows (248, 248) ['DECEMBER'] ['SUN'] ['07:04'] [] 0
+widget-inner-96dp-en-september (216, 216) ['SEPTEMBER'] ['SUN'] ['06:26'] [] 42
+12-05 11:06:12.789  2089  2089 I WidgetMetrics: MON 13.5px 32x18 lineWidth=28.5125 lineBox=16
+12-05 12:00:07.129  2089  2089 I WidgetMetrics: MON 13.5px 32x18 lineWidth=28.5125 lineBox=16
+09-05 12:00:01.839  2089  2089 I WidgetMetrics: SEPTEMBER 22.5px 131x29 lineWidth=125.0 lineBox=26
+09-05 12:00:01.839  2089  2089 I WidgetMetrics: MON 11.7px 28x16 lineWidth=25.450003 lineBox=14

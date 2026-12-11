@@ -1,0 +1,2717 @@
+Reading additional input from stdin...
+OpenAI Codex v0.172.0
+--------
+workdir: /home/zyin/dev/calendar_widget
+model: gpt-6.2-astra
+provider: openai
+approval: never
+sandbox: danger-full-access
+reasoning effort: high
+reasoning summaries: none
+session id: 01a24658-8cfb-7001-a39c-158e1753d6bf
+--------
+user
+Work ONLY in ~/dev/calendar_widget on HEAD 3bae80b. Do not touch ~/dev/momento. Do not change signing config. Commit to local main, do not push.
+
+R4-01: Changing Language does not refresh the other widgets.
+
+Repro: place two widgets, open settings from one of them, change Language to English. Only the edited widget redraws immediately; the other still shows Chinese 十二月 until the display is switched.
+
+Cause: SettingsActivity.applySetting uses `val ids = if (single) intArrayOf(id) else MonthWidget.ids(this)`. Opening settings from a widget sets single=true, so only that id is updated. Language is a shared preference (widgetLanguage), so all placed widgets must refresh.
+
+Expected:
+- A Language change refreshes ALL placed widgets (every provider/size class, every appWidgetId from MonthWidget.ids).
+- Changes to first day of week, the sunrise/sunset switch, and hide lunar (per-widget when opened from one widget) keep refreshing only the current widget.
+- When settings is opened from the app (not a single widget), existing behavior can stay: refresh all placed widgets for any of these changes.
+- Still only write/refresh when the value actually changed (existing dropdown already ignores re-selecting the current item).
+
+Implement with a small pure function (or similar) that maps the changed setting + whether settings is for one widget to a refresh scope (current id vs all ids). Use it from applySetting / applyOption. Add a JVM unit test for that decision, and update SettingsActivityTest if it currently expects language from a single-widget settings screen to update only one id.
+
+Emulator verification (calendar_cover and/or calendar_inner, Android 15, existing AVDs):
+- Place two widgets.
+- Set them so the shared language is Chinese (十二月 visible on both).
+- Open settings FROM one widget (not the app drawer), change Language to English.
+- Capture BEFORE (both widgets, the unedited one still in Chinese) and AFTER (BOTH widgets show English DECEMBER / English weekdays) screenshots. The unedited widget must update without switching displays.
+- Also confirm that changing first-day / hide sun / hide lunar from one widget still updates only that widget if easy, but the required evidence is the Language all-widgets refresh.
+Save screenshots under docs/screenshots/ with clear names (e.g. r4-language-before.png, r4-language-after.png). Update docs/build_evidence.txt and README if needed.
+
+Env:
+  export JAVA_HOME=$HOME/Android/jdk-17
+  export ANDROID_HOME=$HOME/Android/Sdk
+  export ANDROID_USER_HOME=$PWD/.work/android
+  export GRADLE_USER_HOME=$PWD/.work/gradle
+./gradlew testDebugUnitTest assembleDebug lintDebug must pass.
+
+Stop emulators, qemu, adb, Gradle daemons. No leftover processes. Working tree clean. Print: commit hash, change description, test/lint results, APK size and SHA-256, screenshot paths.
+2026-12-05T13:15:39.666300Z ERROR codex_memories_write::phase2: Phase 2 no changes
+hook: SessionStart
+hook: SessionStart Completed
+codex
+I’ll use the add-modify-codebase skill for the settings change. I’ll first check the branch, commit, and working tree, then trace how each setting triggers a widget refresh.
+exec
+/usr/bin/bash -lc 'cat /home/zyin/dev/skills/add-modify-codebase/SKILL.md' in /home/zyin/dev/calendar_widget
+ succeeded in 0ms:
+---
+name: add-modify-codebase
+description: Change existing behavior, signatures, or shared implementations with explicit caller updates and regression coverage.
+allowed-tools: Read, Edit, Write, Glob, Grep, Bash
+---
+
+# Changing an existing codebase
+
+## Client navigation and editing
+
+For client application tabs and editors, keep the original view state and open editors as overlays.
+Do not reload the original view on tab return or editor close.
+Follow the [client navigation and editing contract](references/client-navigation.md) when this work affects those flows.
+Apply it to designs, implementation, reviews, or changed-client release checks within this skill's existing scope.
+
+
+Use the repository's contracts and the user's requested outcome. This skill governs behavior
+and contract changes; it does not require a full workflow for documentation or formatting edits.
+
+## Contract changes
+
+New arguments have no implicit defaults merely to preserve callers. Change the signature and
+update every affected producer, consumer, fixture, generated type, and test explicitly. Remove
+superseded internal paths instead of keeping aliases or deprecated wrappers. Compatibility
+requires a concrete shipped external or persisted-data contract, or an explicit user request.
+
+## Shared implementations
+
+Before adding a variant of existing behavior, extract its shared implementation and make both
+callers use it. Keep real differences in explicit parameters or composed collaborators. Avoid
+abstractions based only on incidental similarity; preserve distinct domain responsibilities.
+
+## Layout and scope
+
+Use the repository's layout rules for the affected tree and mirrored tests. If those rules
+require migrating a nonconforming directory even for a small edit, complete that migration
+with its imports, callers, build/CI references, and tests in the same change. Do not leave
+parallel old/new layouts or compatibility re-exports. A small diff is not a reason to skip
+a required migration. Otherwise keep structural changes within the requested feature.
+
+## Completion
+
+Cover changed behavior and meaningful failure paths with regression tests. Existing tests can
+supply coverage; do not add one test per line or tests that merely repeat the implementation.
+Use the repository's actual test runner and layout, not paths from a generic example.
+
+Run affected tests and relevant type/build/lint checks. Broaden validation when contract or
+layout changes affect multiple components. Once checks pass, repeat them only for subsequent
+changes, failures, or a specific unresolved risk. Finish the authorized implementation and
+verification; report remaining blockers without claiming unrun checks passed.
+
+For error/configuration conventions consult `general-coding` when needed; file-placement
+questions belong to repository guidance and `project-structure`. Load stack-specific skills
+only for the mechanisms being changed, not as a mandatory chain.
+
+exec
+/usr/bin/bash -lc "pwd && git status --short --branch && git rev-parse HEAD && rg --files -g '"'!*.png'"' -g '"'!*.webp'"' | head -160" in /home/zyin/dev/calendar_widget
+ succeeded in 0ms:
+/home/zyin/dev/calendar_widget
+## main
+3bae80b50e4007907fb8407147b60ef5e9e303f5
+README.md
+settings.gradle.kts
+gradlew.bat
+docs/design/preview.html
+docs/design/v5/preview_settings.html
+docs/design/v5/DESIGN_SETTINGS.md
+docs/design/v6/DESIGN_SUN_ROW.md
+docs/design/v6/preview_sun_row.html
+docs/design/v3/DESIGN_2X4.md
+docs/design/v3/preview_2x4.html
+docs/design/DESIGN.md
+docs/design/v7/preview_sun_card.html
+docs/design/v7/DESIGN_SUN_CARD.md
+docs/design/v2/DESIGN_2X2.md
+docs/design/v2/preview_2x2.html
+docs/design/drawables/ic_sunrise.xml
+docs/design/drawables/bg_today.xml
+docs/design/drawables/ic_sunset.xml
+docs/design/drawables/bg_widget.xml
+docs/design/v4/preview_lunar.html
+docs/design/v4/DESIGN_LUNAR.md
+docs/calendar_month_view.md
+docs/build_evidence.txt
+build.gradle.kts
+app/build.gradle.kts
+app/src/test/java/info/zhuoyin/calendarwidget/WidgetViewsTest.kt
+app/src/test/java/info/zhuoyin/calendarwidget/SettingsActivityTest.kt
+app/src/test/java/info/zhuoyin/calendarwidget/core/MonthGridTest.kt
+app/src/test/java/info/zhuoyin/calendarwidget/core/SolarTimesTest.kt
+app/src/test/java/info/zhuoyin/calendarwidget/core/LunarCalendarTest.kt
+app/src/test/java/info/zhuoyin/calendarwidget/core/TodayAgendaTest.kt
+app/src/test/java/info/zhuoyin/calendarwidget/WidgetLayoutTest.kt
+app/src/main/java/info/zhuoyin/calendarwidget/MonthWidget.kt
+app/src/main/java/info/zhuoyin/calendarwidget/DeviceAgenda.kt
+app/src/main/java/info/zhuoyin/calendarwidget/OpenCalendarActivity.kt
+app/src/main/java/info/zhuoyin/calendarwidget/WidgetViews.kt
+app/src/main/java/info/zhuoyin/calendarwidget/SettingsActivity.kt
+app/src/main/java/info/zhuoyin/calendarwidget/MonthHeader.kt
+app/src/main/java/info/zhuoyin/calendarwidget/WidgetLocation.kt
+app/src/main/java/info/zhuoyin/calendarwidget/WidgetLayout.kt
+app/src/main/java/info/zhuoyin/calendarwidget/core/SolarTimes.kt
+app/src/main/java/info/zhuoyin/calendarwidget/core/LunarCalendar.kt
+app/src/main/java/info/zhuoyin/calendarwidget/core/MonthGrid.kt
+app/src/main/java/info/zhuoyin/calendarwidget/core/WidgetLanguage.kt
+app/src/main/java/info/zhuoyin/calendarwidget/core/TodayAgenda.kt
+app/src/main/java/info/zhuoyin/calendarwidget/AgendaViews.kt
+app/src/main/java/info/zhuoyin/calendarwidget/WidgetPreferences.kt
+app/src/main/AndroidManifest.xml
+app/src/main/res/layout/widget_agenda.xml
+app/src/main/res/layout/widget_cell_small.xml
+app/src/main/res/layout/widget_event_micro.xml
+app/src/main/res/layout/settings.xml
+app/src/main/res/layout/widget_small.xml
+app/src/main/res/layout/widget_micro.xml
+app/src/main/res/layout/widget_grid.xml
+app/src/main/res/layout/widget_large.xml
+app/src/main/res/layout/widget_medium.xml
+app/src/main/res/layout/widget_split_small.xml
+app/src/main/res/layout/widget_cell.xml
+app/src/main/res/layout/widget_event_small.xml
+app/src/main/res/layout/widget_split_micro.xml
+app/src/main/res/layout/widget_event_tiny.xml
+app/src/main/res/layout/widget_tiny.xml
+app/src/main/res/layout/widget_cell_tiny.xml
+app/src/main/res/layout/widget_split_tiny.xml
+app/src/main/res/values/resources.xml
+app/src/main/res/values/settings.xml
+app/src/main/res/values/settings_styles.xml
+app/src/main/res/values/agenda.xml
+app/src/main/res/values-zh/strings.xml
+app/src/main/res/drawable/settings_card.xml
+app/src/main/res/drawable/settings_thumb.xml
+app/src/main/res/drawable/ic_sunrise.xml
+app/src/main/res/drawable/settings_track.xml
+app/src/main/res/drawable/bg_today.xml
+app/src/main/res/drawable/ic_sunset.xml
+app/src/main/res/drawable/settings_check.xml
+app/src/main/res/drawable/settings_accent.xml
+app/src/main/res/drawable/settings_dropdown.xml
+app/src/main/res/drawable/bg_today_large.xml
+app/src/main/res/drawable/agenda_chip.xml
+app/src/main/res/drawable/settings_popup.xml
+app/src/main/res/drawable/settings_tonal.xml
+app/src/main/res/drawable/bg_widget_compact.xml
+app/src/main/res/drawable/settings_chevron.xml
+app/src/main/res/drawable/bg_widget.xml
+app/src/main/res/drawable/app_icon.xml
+app/src/main/res/drawable/bg_today_small.xml
+app/src/main/res/drawable/bg_today_tiny.xml
+app/src/main/res/drawable/event_pip.xml
+app/src/main/res/values-v31/dimens.xml
+app/src/main/res/xml/data_extraction.xml
+app/src/main/res/xml/month_widget.xml
+gradle/wrapper/gradle-wrapper.properties
+gradle/wrapper/gradle-wrapper.jar
+gradlew
+gradle.properties
+
+exec
+/usr/bin/bash -lc "ls -a && ls .work && ls -a docs && ps -eo pid,ppid,cmd | rg 'emulator|qemu|adb |GradleDaemon' | cut -c1-200 | head -50" in /home/zyin/dev/calendar_widget
+ succeeded in 0ms:
+.
+..
+app
+build.gradle.kts
+docs
+.git
+.gitignore
+.gradle
+gradle
+gradle.properties
+gradlew
+gradlew.bat
+.kotlin
+local.properties
+README.md
+settings.gradle.kts
+.work
+agenda-cover-205x96-denied-en.xml
+agenda-cover-236x112-denied-en.xml
+agenda-cover-236x112-denied-zh.xml
+android
+assemble.log
+autosave-assemble.log
+autosave-build.log
+autosave-cover-checks.log
+autosave-cover.log
+autosave-final-build.log
+autosave-inner-checks.log
+autosave-inner.log
+autosave-review.jpg
+capture.py
+cover-110dp.metrics
+cover-110dp.xml
+cover-2x2.xml
+cover-4x4.xml
+cover-96dp.metrics
+cover-96dp.xml
+cover-emu2.log
+cover-emu.log
+deps.log
+env
+exact
+gradle
+host
+host-shot
+inner-110dp.metrics
+inner-110dp.xml
+inner-2x2.xml
+inner-4x4.xml
+inner-96dp.metrics
+inner-96dp.xml
+inner-emu2.log
+inner-emu3.log
+inner-emu.log
+large.png
+layouts.py
+lunar-after-cover-110dp-en.xml
+lunar-after-cover-2x2-en.xml
+lunar-after-inner-110dp-en.xml
+lunar-after-inner-2x2-en.xml
+mock.png
+portrait-build.log
+portrait-inner-emulator.log
+portrait-resize.py
+prep-v5
+r2-build.log
+r304-build.log
+r304-capture
+r304-emulator.log
+r304-review.png
+r3-build.log
+r3-emulator.log
+r3-final-build.log
+r3-ui.py
+r3-visual.jpg
+resize.py
+settings-cover-en.xml
+settings-cover-zh.xml
+settings-en-thumb.png
+settings-layout.py
+settings-r3-app-details.xml
+settings-r3-en-fs130.xml
+settings-r3-en.xml
+settings-r3-location-dialog.xml
+settings-r3-zh-fs130.xml
+settings-r3-zh.xml
+settings-ref.png
+setup
+six-hidden-lunar.metrics
+sunrow-cover-2x2-stacked.xml
+sunrow-cover-4x4.xml
+sunrow-hidden-month.xml
+sunrow-inner-2x2-row.xml
+sunrow-inner-4x2.xml
+sunrow-inner-4x4-zh-24h.xml
+ui.py
+v3-build.log
+v3-capture.py
+v3-cover-2x2.xml
+v3-cover-2x4-denied.xml
+v3-cover-2x4-launcher.xml
+v3-cover-2x4-no-calendars.xml
+v3-cover-2x4.xml
+v3-cover-4x4.xml
+v3-cover.log
+v3-host
+v3-inner-2x2.xml
+v3-inner-2x4-launcher-portrait.xml
+v3-inner-2x4-launcher.xml
+v3-inner-2x4-no-events.xml
+v3-inner-2x4.xml
+v3-inner-4x4.xml
+v3-inner.log
+v3-lunar-after-cover-110dp-en.xml
+v3-lunar-after-cover-2x2-en.xml
+v3-lunar-after-inner-110dp-en.xml
+v3-lunar-after-inner-2x2-en.xml
+v3-lunar-before-cover-110dp.xml
+v3-lunar-before-cover-2x2.xml
+v3-lunar-before-inner-110dp.xml
+v3-lunar-before-inner-2x2.xml
+v3-seed.py
+v3-split-r3-denied-after.xml
+v3-split-r3-denied-before.xml
+v3-split-r3-empty-after.xml
+v3-split-r3-empty-before.xml
+v3-split-r3-events-after.xml
+v3-split-r3-events-before.xml
+v3-split-r3-no-calendars-after.xml
+v3-widen.py
+v5-build.log
+v5-commit.log
+v5-cover.log
+v5-covershots
+v5-covershots.log
+v5-final-cover
+v5-final-cover.log
+v5-final-inner
+v5-final-inner.log
+v5-helpers
+v5-inner.log
+v5-innershots
+v5-innershots.log
+v5-inner-six-rows.metrics
+v5-install
+v5-review.png
+v5-review-zh.png
+v5-scope
+v5-scope-final.log
+v5-scope-host.txt
+v5-scope-launcher.txt
+v5-scope.log
+v5-shot.py
+v5-stress
+v5-stress.log
+v5-stress.py
+v5-tap
+v5-tap.log
+v5-verify.log
+v6-assemble.log
+v6-build.log
+v6-cover.log
+v6-final-build.log
+v6-final-shots.jpg
+v6-inner.log
+v6-mock.jpg
+v6-probe.log
+v6-shot.py
+v6-shots.jpg
+verify-autosave.py
+verify-config-exit.py
+verify.log
+widget-cover-110dp-zh-hidden-sun.xml
+widget-cover-110dp-zh.xml
+widget-cover-2x2-zh.xml
+widget-inner-110dp-en-hidden-lunar-six-rows.xml
+widget-inner-96dp-en-september.xml
+.
+..
+build_evidence.txt
+calendar_month_view.md
+design
+screenshots
+widget-emulator.png
+  75378       1 bash -ic /usr/sbin/codex exec --model gpt-6.2-astra --dangerously-bypass-approvals-and-sandbox "Work ONLY in ~/dev/calendar_widget on HEAD 3bae80b. Do not touch ~/dev/momento. Do not c
+  75387   75378 /usr/sbin/codex exec --model gpt-6.2-astra --dangerously-bypass-approvals-and-sandbox Work ONLY in ~/dev/calendar_widget on HEAD 3bae80b. Do not touch ~/dev/momento. Do not change sign
+  75733   75387 /usr/bin/bash -c ls -a && ls .work && ls -a docs && ps -eo pid,ppid,cmd | rg 'emulator|qemu|adb |GradleDaemon' | cut -c1-200 | head -50
+  75742   75733 /usr/bin/rg emulator|qemu|adb |GradleDaemon
+
+exec
+/usr/bin/bash -lc 'cat app/src/main/java/info/zhuoyin/calendarwidget/{SettingsActivity,MonthWidget,WidgetPreferences}.kt' in /home/zyin/dev/calendar_widget
+ succeeded in 0ms:
+package info.zhuoyin.calendarwidget
+
+import android.Manifest.permission.ACCESS_COARSE_LOCATION
+import android.Manifest.permission.READ_CALENDAR
+import android.app.Activity
+import android.appwidget.AppWidgetManager
+import android.content.Intent
+import android.content.SharedPreferences
+import android.content.pm.PackageManager.PERMISSION_GRANTED
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.view.ContextThemeWrapper
+import android.view.Gravity
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ArrayAdapter
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.ListPopupWindow
+import android.widget.ScrollView
+import android.widget.Switch
+import android.widget.TextView
+import info.zhuoyin.calendarwidget.core.WeekStart
+import info.zhuoyin.calendarwidget.core.WidgetLanguage
+import kotlin.math.roundToInt
+
+class SettingsActivity : Activity(), LocationListener {
+    private enum class SettingsPermission(val manifestName: String, val deniedKey: String) {
+        CALENDAR(READ_CALENDAR, "calendarDenied"),
+        LOCATION(ACCESS_COARSE_LOCATION, "locationDenied"),
+    }
+
+    private val id by lazy {
+        intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+    }
+    private val single get() = id != AppWidgetManager.INVALID_APPWIDGET_ID
+
+    private lateinit var language: WidgetLanguage
+    private lateinit var options: WidgetOptions
+    private lateinit var ui: ContextThemeWrapper
+
+    private var widgetRendered = false
+    private lateinit var grantedPermissions: Set<SettingsPermission>
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (single) {
+            setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id))
+        }
+        widgetRendered = savedInstanceState?.getBoolean("widgetRendered") == true
+        grantedPermissions = savedInstanceState?.getStringArray("grantedPermissions")
+            ?.map(SettingsPermission::valueOf)?.toSet() ?: currentPermissions()
+        bindSavedSettings()
+        if (savedInstanceState == null && intent.getBooleanExtra(REQUEST_CALENDAR, false) && !DeviceAgenda.allowed(this)) {
+            managePermission(SettingsPermission.CALENDAR)
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean("widgetRendered", widgetRendered)
+        outState.putStringArray("grantedPermissions", grantedPermissions.map { it.name }.toTypedArray())
+    }
+
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
+
+    private fun bindSavedSettings() {
+        val savedLanguage = widgetLanguage()
+        val savedOptions = WidgetOptions.read(this, id)
+        if (::language.isInitialized && language == savedLanguage && options == savedOptions) return
+        language = savedLanguage
+        options = savedOptions
+        renderSettings()
+    }
+
+    private fun renderSettings() {
+        val scrollY = findViewById<ScrollView?>(R.id.settings_scroll)?.scrollY ?: 0
+        ui = ContextThemeWrapper(localized(language), R.style.SettingsTheme)
+        val scroll = LayoutInflater.from(ui).inflate(R.layout.settings, findViewById(android.R.id.content), false) as ScrollView
+        setContentView(scroll)
+        title = ui.getString(R.string.settings_title)
+        val content = findViewById<LinearLayout>(R.id.settings_content)
+        scroll.addOnLayoutChangeListener { _, left, _, right, _, _, _, _, _ ->
+            val width = minOf(right - left - scroll.paddingLeft - scroll.paddingRight, dp(600))
+            if (width > 0 && content.layoutParams.width != width) {
+                content.post { content.layoutParams = content.layoutParams.apply { this.width = width } }
+            }
+        }
+        scroll.post { scroll.scrollTo(0, scrollY) }
+        findViewById<TextView>(R.id.scope).setText(if (single) R.string.settings_scope_this else R.string.settings_scope_all)
+        dropdown(R.id.language_choice, listOf(R.string.language_en, R.string.language_zh), language.ordinal) {
+            language = WidgetLanguage.entries[it]
+            applySetting { putString("widgetLanguage", language.locale.language) }
+            renderSettings()
+        }
+        dropdown(R.id.week_choice, listOf(R.string.sunday, R.string.monday, R.string.saturday), options.week.ordinal) {
+            options = options.copy(week = WeekStart.entries[it])
+            applyOption("defaultWeek", "week") { key -> putString(key, options.week.name) }
+        }
+        findViewById<Switch>(R.id.hide_sun).apply {
+            isChecked = !options.hideSun
+            setOnCheckedChangeListener { _, checked ->
+                options = options.copy(hideSun = !checked)
+                applyOption("defaultHideSun", "hideSun") { key -> putBoolean(key, !checked) }
+                WidgetLocation.subscribe(this@SettingsActivity)
+            }
+        }
+        findViewById<Switch>(R.id.hide_lunar).apply {
+            isChecked = options.hideLunar
+            setOnCheckedChangeListener { _, checked ->
+                options = options.copy(hideLunar = checked)
+                applyOption("defaultHideLunar", "hideLunar") { key -> putBoolean(key, checked) }
+            }
+        }
+        findViewById<Button>(R.id.location_button).setOnClickListener { managePermission(SettingsPermission.LOCATION) }
+        findViewById<Button>(R.id.allow_calendar).setOnClickListener {
+            managePermission(SettingsPermission.CALENDAR)
+        }
+        for (id in listOf(R.id.language_choice, R.id.week_choice, R.id.allow_calendar)) {
+            val control = findViewById<Button>(id)
+            (control.parent as View).addOnLayoutChangeListener { _, left, _, right, _, _, _, _, _ ->
+                val cap = (right - left) / 2
+                if (control.maxWidth != cap) control.maxWidth = cap
+            }
+        }
+        updateStatus()
+    }
+
+    private fun dropdown(id: Int, labels: List<Int>, initial: Int, select: (Int) -> Unit) {
+        val button = findViewById<Button>(id)
+        var selected = initial
+        button.setText(labels[selected])
+        button.setOnClickListener {
+            val popup = ListPopupWindow(this)
+            popup.anchorView = button
+            popup.isModal = true
+            popup.setDropDownGravity(Gravity.END)
+            popup.setBackgroundDrawable(ui.getDrawable(R.drawable.settings_popup))
+            popup.width = maxOf(dp(160), button.width)
+            popup.setAdapter(object : ArrayAdapter<String>(ui, android.R.layout.simple_list_item_1, labels.map(ui::getString)) {
+                override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                    val item = super.getView(position, convertView, parent) as TextView
+                    item.minHeight = dp(48)
+                    item.setPadding(dp(16), 0, dp(16), 0)
+                    item.textSize = 16f
+                    item.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0,
+                        if (position == selected) R.drawable.settings_check else 0, 0)
+                    return item
+                }
+            })
+            popup.setOnItemClickListener { _, _, position, _ ->
+                popup.dismiss()
+                if (position == selected) return@setOnItemClickListener
+                selected = position
+                button.setText(labels[position])
+                select(position)
+            }
+            popup.show()
+        }
+    }
+
+    private fun applyOption(defaultKey: String, widgetKey: String, write: SharedPreferences.Editor.(String) -> Unit) {
+        applySetting { ids ->
+            if (single) {
+                write("$widgetKey.$id")
+            } else {
+                write(defaultKey)
+                // All placed widgets now inherit this option. Keep overrides for other options.
+                ids.forEach { remove("$widgetKey.$it") }
+            }
+        }
+    }
+
+    private fun applySetting(write: SharedPreferences.Editor.(IntArray) -> Unit) {
+        val ids = if (single) intArrayOf(id) else MonthWidget.ids(this)
+        val editor = MonthWidget.preferences(this).edit()
+        editor.write(ids)
+        editor.apply()
+        if (ids.isNotEmpty()) {
+            MonthWidget.update(this, ids)
+            MonthWidget.schedule(this)
+            widgetRendered = true
+        }
+    }
+
+    override fun finish() {
+        if (single && intent.action == AppWidgetManager.ACTION_APPWIDGET_CONFIGURE && !widgetRendered) {
+            // A new widget also needs its first view when the user keeps the defaults.
+            MonthWidget.update(this, intArrayOf(id))
+            MonthWidget.schedule(this)
+            widgetRendered = true
+        }
+        super.finish()
+    }
+
+    private fun openPermissions() {
+        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+    }
+
+    private fun managePermission(permission: SettingsPermission) {
+        val name = permission.manifestName
+        val denied = MonthWidget.preferences(this).getBoolean(permission.deniedKey, false)
+        if (checkSelfPermission(name) == PERMISSION_GRANTED || (denied && !shouldShowRequestPermissionRationale(name))) {
+            openPermissions()
+        } else {
+            requestPermissions(arrayOf(name), SETTINGS_PERMISSION)
+        }
+    }
+
+    private fun currentPermissions() = SettingsPermission.entries.filter {
+        checkSelfPermission(it.manifestName) == PERMISSION_GRANTED
+    }.toSet()
+
+    private fun refreshAccessAndLocation() {
+        val current = currentPermissions()
+        val locationChanged = WidgetLocation.refreshLastKnown(this)
+        if (current != grantedPermissions || locationChanged) {
+            grantedPermissions = current
+            MonthWidget.update(this)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        bindSavedSettings()
+        // A user can grant access in App info after denying the runtime request.
+        val prefs = MonthWidget.preferences(this)
+        for (permission in SettingsPermission.entries) {
+            if (prefs.getBoolean(permission.deniedKey, false) && checkSelfPermission(permission.manifestName) == PERMISSION_GRANTED) {
+                prefs.edit().remove(permission.deniedKey).apply()
+            }
+        }
+        WidgetLocation.listen(this, this)
+        WidgetLocation.subscribe(this)
+        refreshAccessAndLocation()
+        updateStatus()
+    }
+
+    override fun onPause() {
+        getSystemService(LocationManager::class.java).removeUpdates(this)
+        super.onPause()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == SETTINGS_PERMISSION && grantResults.size == 1) {
+            val permission = SettingsPermission.entries.find { it.manifestName == permissions.singleOrNull() }
+            if (permission != null) {
+                MonthWidget.preferences(this).edit()
+                    .putBoolean(permission.deniedKey, grantResults[0] != PERMISSION_GRANTED).apply()
+            }
+        }
+        refreshAccessAndLocation()
+        updateStatus()
+    }
+
+    override fun onLocationChanged(location: Location) {
+        if (WidgetLocation.store(this, location)) MonthWidget.update(this)
+        updateStatus()
+    }
+
+    // Required by LocationListener on API 26–29.
+    @Deprecated("Legacy callback")
+    override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+    override fun onProviderEnabled(provider: String) { WidgetLocation.listen(this, this) }
+    override fun onProviderDisabled(provider: String) { updateStatus() }
+
+    private fun updateStatus() {
+        val calendarAllowed = DeviceAgenda.allowed(this)
+        findViewById<TextView>(R.id.calendar_status).setText(if (calendarAllowed) R.string.agenda_on else R.string.agenda_off)
+        findViewById<Button>(R.id.allow_calendar).apply {
+            setText(if (calendarAllowed) R.string.calendar_button else R.string.agenda_allow)
+            setBackgroundResource(if (calendarAllowed) R.drawable.settings_tonal else R.drawable.settings_accent)
+            setPadding(dp(16), 0, dp(16), 0)
+        }
+        val granted = WidgetLocation.allowed(this)
+        findViewById<Button>(R.id.location_button).apply {
+            setText(R.string.location_button)
+            setBackgroundResource(if (granted) R.drawable.settings_tonal else R.drawable.settings_accent)
+            setPadding(dp(12), 0, dp(12), 0)
+        }
+        val cached = WidgetLocation.hasCached(this)
+        findViewById<TextView>(R.id.location_status).setText(when {
+            cached -> R.string.location_cached
+            granted -> R.string.location_searching
+            else -> R.string.location_missing
+        })
+        findViewById<View>(R.id.background_hint).visibility =
+            if (granted && Build.VERSION.SDK_INT >= 29 && !WidgetLocation.backgroundAllowed(this)) View.VISIBLE else View.GONE
+    }
+
+    companion object {
+        const val REQUEST_CALENDAR = "info.zhuoyin.calendarwidget.REQUEST_CALENDAR"
+        private const val SETTINGS_PERMISSION = 2
+    }
+}
+package info.zhuoyin.calendarwidget
+
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.location.Location
+import android.location.LocationManager
+import android.os.Bundle
+import info.zhuoyin.calendarwidget.core.AgendaDay
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.concurrent.Executors
+
+class MonthWidget : AppWidgetProvider() {
+    override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
+        update(context, appWidgetIds, goAsync())
+        schedule(context)
+        WidgetLocation.subscribe(context)
+    }
+
+    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) {
+        update(context, intArrayOf(id), goAsync())
+    }
+
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        val editor = preferences(context).edit()
+        appWidgetIds.forEach { editor.remove("week.$it").remove("hideSun.$it").remove("hideLunar.$it") }
+        editor.apply()
+        WidgetLocation.subscribe(context)
+    }
+
+    override fun onDisabled(context: Context) {
+        context.getSystemService(AlarmManager::class.java).cancel(alarmIntent(context))
+        WidgetLocation.unsubscribe(context)
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            LOCATION -> {
+                @Suppress("DEPRECATION")
+                val fix = intent.getParcelableExtra<Location>(LocationManager.KEY_LOCATION_CHANGED)
+                if (fix != null && WidgetLocation.store(context, fix)) update(context, pending = goAsync())
+            }
+            MIDNIGHT, Intent.ACTION_DATE_CHANGED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED,
+            Intent.ACTION_LOCALE_CHANGED, Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
+                val ids = ids(context)
+                if (ids.isNotEmpty()) onUpdate(context, AppWidgetManager.getInstance(context), ids)
+            }
+            else -> super.onReceive(context, intent)
+        }
+    }
+
+    companion object {
+        private const val MIDNIGHT = "info.zhuoyin.calendarwidget.MIDNIGHT"
+        const val LOCATION = "info.zhuoyin.calendarwidget.LOCATION"
+
+        fun preferences(context: Context) = context.getSharedPreferences("widget", Context.MODE_PRIVATE)
+        fun ids(context: Context): IntArray = AppWidgetManager.getInstance(context)
+            .getAppWidgetIds(ComponentName(context, MonthWidget::class.java))
+
+        private val updates = Executors.newSingleThreadExecutor()
+
+        fun update(context: Context, ids: IntArray = ids(context), pending: PendingResult? = null) {
+            val app = context.applicationContext
+            updates.execute {
+                try {
+                    render(app, ids)
+                } finally {
+                    pending?.finish()
+                }
+            }
+        }
+
+        private fun render(context: Context, ids: IntArray) {
+            val manager = AppWidgetManager.getInstance(context)
+            val zone = ZoneId.systemDefault()
+            val today = LocalDate.now(zone)
+            val location = lazy { WidgetLocation.latest(context) }
+            val language = context.widgetLanguage()
+            val strings = context.localized(language)
+            val agenda = lazy { DeviceAgenda.read(context, AgendaDay(today, zone)) }
+            for (id in ids) {
+                val options = WidgetOptions.read(context, id)
+                val views = WidgetViews(strings, id, today, zone, language, options,
+                    if (options.hideSun) null else location.value, agenda)
+                manager.updateAppWidget(id, views.forOptions(manager.getAppWidgetOptions(id)))
+            }
+        }
+
+        private fun alarmIntent(context: Context) = PendingIntent.getBroadcast(context, 0,
+            Intent(context, MonthWidget::class.java).setAction(MIDNIGHT), PendingIntent.FLAG_IMMUTABLE)
+
+        fun schedule(context: Context) {
+            val zone = ZoneId.systemDefault()
+            val next = LocalDate.now(zone).plusDays(1).atStartOfDay(zone).toInstant()
+            context.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP, next.toEpochMilli(), alarmIntent(context))
+        }
+    }
+}
+package info.zhuoyin.calendarwidget
+
+import android.content.Context
+import android.content.res.Configuration
+import info.zhuoyin.calendarwidget.core.WeekStart
+import info.zhuoyin.calendarwidget.core.WidgetLanguage
+
+internal fun Context.widgetLanguage(): WidgetLanguage {
+    val code = MonthWidget.preferences(this).getString("widgetLanguage", resources.configuration.locales[0].language)
+    return if (code == "zh") WidgetLanguage.ZH else WidgetLanguage.EN
+}
+
+internal fun Context.localized(language: WidgetLanguage): Context =
+    createConfigurationContext(Configuration(resources.configuration).apply { setLocale(language.locale) })
+
+internal data class WidgetOptions(val week: WeekStart, val hideSun: Boolean, val hideLunar: Boolean) {
+    companion object {
+        fun read(context: Context, id: Int): WidgetOptions {
+            val prefs = MonthWidget.preferences(context)
+            val first = prefs.getString("week.$id", prefs.getString("defaultWeek", WeekStart.SUNDAY.name))
+            return WidgetOptions(
+                WeekStart.entries.find { it.name == first } ?: WeekStart.SUNDAY,
+                prefs.getBoolean("hideSun.$id", prefs.getBoolean("defaultHideSun", false)),
+                prefs.getBoolean("hideLunar.$id", prefs.getBoolean("defaultHideLunar", false)),
+            )
+        }
+    }
+}
+
+exec
+/usr/bin/bash -lc 'cat app/src/test/java/info/zhuoyin/calendarwidget/SettingsActivityTest.kt && cat .work/env && tail -100 docs/build_evidence.txt' in /home/zyin/dev/calendar_widget
+ succeeded in 0ms:
+package info.zhuoyin.calendarwidget
+
+import android.Manifest.permission.ACCESS_COARSE_LOCATION
+import android.Manifest.permission.READ_CALENDAR
+import android.app.Activity
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Intent
+import android.content.pm.PackageManager.PERMISSION_DENIED
+import android.provider.Settings
+import android.widget.Button
+import android.widget.RemoteViews
+import android.widget.Switch
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadows.ShadowAppWidgetManager
+import org.robolectric.shadows.ShadowListPopupWindow
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class SettingsActivityTest {
+    private fun openSettings() = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
+
+    private fun select(activity: SettingsActivity, button: Int, index: Int) {
+        activity.findViewById<Button>(button).performClick()
+        assertTrue(ShadowListPopupWindow.getLatestListPopupWindow().performItemClick(index))
+    }
+
+    private fun tapLocation(activity: SettingsActivity) {
+        activity.findViewById<Button>(R.id.location_button).performClick()
+    }
+
+    private fun assertAppInfo(activity: SettingsActivity) {
+        val intent = shadowOf(activity).nextStartedActivity
+        assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, intent.action)
+        assertEquals("package:${activity.packageName}", intent.dataString)
+    }
+
+    @Test fun locationDenialSurvivesReopenAndStillAllowsRetryWithRationale() {
+        val first = openSettings()
+        tapLocation(first)
+        val request = shadowOf(first).lastRequestedPermission
+        assertArrayEquals(arrayOf(ACCESS_COARSE_LOCATION), request.requestedPermissions)
+        first.onRequestPermissionsResult(request.requestCode, request.requestedPermissions, intArrayOf(PERMISSION_DENIED))
+
+        val retry = openSettings()
+        shadowOf(retry.packageManager).setShouldShowRequestPermissionRationale(ACCESS_COARSE_LOCATION, true)
+        tapLocation(retry)
+        assertArrayEquals(arrayOf(ACCESS_COARSE_LOCATION), shadowOf(retry).lastRequestedPermission.requestedPermissions)
+
+        val denied = openSettings()
+        shadowOf(denied.packageManager).setShouldShowRequestPermissionRationale(ACCESS_COARSE_LOCATION, false)
+        tapLocation(denied)
+        assertAppInfo(denied)
+        denied.findViewById<Button>(R.id.allow_calendar).performClick()
+        assertArrayEquals(arrayOf(READ_CALENDAR), shadowOf(denied).lastRequestedPermission.requestedPermissions)
+    }
+
+    @Test fun locationGrantInAppInfoAllowsManagementAndClearsOldDenial() {
+        val first = openSettings()
+        tapLocation(first)
+        val request = shadowOf(first).lastRequestedPermission
+        first.onRequestPermissionsResult(request.requestCode, request.requestedPermissions, intArrayOf(PERMISSION_DENIED))
+        shadowOf(first.application).grantPermissions(ACCESS_COARSE_LOCATION)
+        val granted = openSettings()
+        tapLocation(granted)
+        assertAppInfo(granted)
+        assertNull(shadowOf(granted).lastRequestedPermission)
+
+        shadowOf(granted.application).denyPermissions(ACCESS_COARSE_LOCATION)
+        val revoked = openSettings()
+        tapLocation(revoked)
+        assertArrayEquals(arrayOf(ACCESS_COARSE_LOCATION), shadowOf(revoked).lastRequestedPermission.requestedPermissions)
+    }
+
+    @Test fun sunSwitchSavesBothStatesImmediately() {
+        val first = openSettings()
+        val toggle = first.findViewById<Switch>(R.id.hide_sun)
+        assertTrue(toggle.isChecked)
+        toggle.performClick()
+        assertFalse(first.isFinishing)
+        assertTrue(MonthWidget.preferences(first).getBoolean("defaultHideSun", false))
+
+        val second = openSettings()
+        val saved = second.findViewById<Switch>(R.id.hide_sun)
+        assertFalse(saved.isChecked)
+        saved.performClick()
+        assertFalse(MonthWidget.preferences(second).getBoolean("defaultHideSun", true))
+    }
+
+    @Test fun bindingRecreationAndReselectingTheCurrentValuesDoNotWritePreferences() {
+        val controller = Robolectric.buildActivity(SettingsActivity::class.java).setup()
+        val activity = controller.get()
+        val prefs = MonthWidget.preferences(activity)
+        assertTrue(prefs.all.isEmpty())
+        select(activity, R.id.language_choice, 0)
+        select(activity, R.id.week_choice, 0)
+        assertTrue(prefs.all.isEmpty())
+
+        activity.findViewById<Switch>(R.id.hide_lunar).performClick()
+        assertEquals(mapOf("defaultHideLunar" to true), prefs.all)
+        controller.recreate()
+        assertTrue(controller.get().findViewById<Switch>(R.id.hide_lunar).isChecked)
+        assertEquals(mapOf("defaultHideLunar" to true), prefs.all)
+    }
+
+    @Test fun languageAndWeekSaveWhileSettingsRemainOpen() {
+        val activity = openSettings()
+        select(activity, R.id.week_choice, 1)
+        val prefs = MonthWidget.preferences(activity)
+        assertEquals(mapOf("defaultWeek" to "MONDAY"), prefs.all)
+        select(activity, R.id.language_choice, 1)
+        assertEquals(mapOf("defaultWeek" to "MONDAY", "widgetLanguage" to "zh"), prefs.all)
+        assertEquals("星期一", activity.findViewById<Button>(R.id.week_choice).text.toString())
+        assertFalse(activity.isFinishing)
+        val reopened = openSettings()
+        assertEquals("中文", reopened.findViewById<Button>(R.id.language_choice).text.toString())
+        assertEquals("星期一", reopened.findViewById<Button>(R.id.week_choice).text.toString())
+    }
+
+    @Test fun widgetConfigurationReturnsItsIdEvenWhenTheUserKeepsTheDefaults() {
+        val intent = Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE)
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 17)
+        val activity = Robolectric.buildActivity(SettingsActivity::class.java, intent).setup().get()
+        assertEquals(Activity.RESULT_OK, shadowOf(activity).resultCode)
+        assertEquals(17, shadowOf(activity).resultIntent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0))
+        assertTrue(MonthWidget.preferences(activity).all.isEmpty())
+    }
+
+    @Implements(AppWidgetManager::class)
+    class RecordingWidgetManager : ShadowAppWidgetManager() {
+        companion object {
+            val updates = LinkedBlockingQueue<Int>()
+        }
+
+        @Implementation
+        public override fun updateAppWidget(appWidgetId: Int, views: RemoteViews) {
+            updates.add(appWidgetId)
+        }
+    }
+
+    @Test
+    @Config(shadows = [RecordingWidgetManager::class])
+    fun changingOneOptionRefreshesItsScopeAndPreservesOtherWidgetOverrides() {
+        val activity = openSettings()
+        val manager = shadowOf(AppWidgetManager.getInstance(activity))
+        val provider = ComponentName(activity, MonthWidget::class.java)
+        manager.bindAppWidgetId(11, provider)
+        manager.bindAppWidgetId(12, provider)
+        val prefs = MonthWidget.preferences(activity)
+        prefs.edit().putString("week.11", "SATURDAY").putBoolean("hideLunar.12", true).apply()
+
+        select(activity, R.id.week_choice, 1)
+        val updates = RecordingWidgetManager.updates
+        assertEquals(setOf(11, 12), setOf(updates.poll(5, TimeUnit.SECONDS), updates.poll(5, TimeUnit.SECONDS)))
+        assertEquals("MONDAY", WidgetOptions.read(activity, 11).week.name)
+        assertEquals("MONDAY", WidgetOptions.read(activity, 12).week.name)
+        assertTrue(WidgetOptions.read(activity, 12).hideLunar)
+
+        val intent = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 11)
+        val single = Robolectric.buildActivity(SettingsActivity::class.java, intent).setup().get()
+        select(single, R.id.week_choice, 1)
+        single.findViewById<Switch>(R.id.hide_sun).performClick()
+        assertEquals(11, updates.poll(5, TimeUnit.SECONDS))
+        assertNull(updates.peek())
+        assertTrue(WidgetOptions.read(activity, 11).hideSun)
+        assertFalse(WidgetOptions.read(activity, 12).hideSun)
+        assertFalse(prefs.contains("defaultHideSun"))
+    }
+}
+export JAVA_HOME="$HOME/Android/jdk-17"
+export ANDROID_HOME="$HOME/Android/Sdk"
+export ANDROID_USER_HOME="$PWD/.work/android"
+export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+export GRADLE_USER_HOME="$PWD/.work/gradle"
+export PATH="$JAVA_HOME/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+export ANDROID_ADB_SERVER_PORT=5042
+export ADB_SERVER_SOCKET=tcp:localhost:5042
+
+  Device screenshots cover Android 15. Android 8–11 launcher and physical Fold testing remain open.
+  Both emulators, QEMU, the private ADB server, and the Gradle daemon exited.
+
+R3 settings sun card | December 5, 2026 | Base 88e115a
+
+Location button (English and Chinese)
+  1. Access is off and Android can ask. On the first request, the button opens the runtime dialog for ACCESS_COARSE_LOCATION.
+     It opens the same dialog after a denial if shouldShowRequestPermissionRationale returns true.
+  2. Access is permanently denied. With a saved denial and no rationale, the button opens App info for info.zhuoyin.calendarwidget.
+  3. Access is already granted. The button opens the same App info page so the user can change or revoke access.
+  Both App info routes use the public Settings.ACTION_APPLICATION_DETAILS_SETTINGS intent with the app's package URI.
+
+Android 15 cover emulator
+  calendar_cover ran the debug APK at 945 x 2205 px and 420 dpi (360 dp wide).
+  The first tap showed Android's approximate-location dialog. After one denial, the Chinese Location button showed it again.
+  After the second denial, Android reported USER_FIXED. After an app restart, Location opened App info.
+  On a fresh request, choosing While using the app granted coarse location. The next tap opened App info with Location under Permissions.
+
+  At font scale 1.0, the English and Chinese titles each fit on one line.
+  At 1.3, the English title used two lines and the Chinese title used one. Both controls remained fully visible.
+  All four layouts had a 21 px (8 dp) gap between the button and switch. The location note spanned 777 px (296 dp) below them.
+  The default switch state was on. Its accessibility description matched the title in each language.
+  These measurements and captures cover the emulator. Physical Samsung hardware was not tested in this round.
+
+Screenshots under docs/screenshots/
+  settings-r3-en.png                 English, font scale 1.0
+  settings-r3-zh.png                 Chinese, font scale 1.0
+  settings-r3-en-fs130.png           English, font scale 1.3
+  settings-r3-zh-fs130.png           Chinese, font scale 1.3
+  settings-r3-location-dialog.png    First request for approximate location
+  settings-r3-app-details.png        App info after a foreground location grant
+
+Build and cleanup
+  ./gradlew testDebugUnitTest assembleDebug lintDebug passed. All 36 tests passed, with no skips. Lint reported no issues.
+  SettingsActivity tests cover permission routing, independent calendar denial history, and both switch states after Save.
+  app/build/outputs/apk/debug/app-debug.apk measured 1,082,250 bytes.
+  The build output and installed APK had the same SHA-256 digest.
+    f1e06f539e021d1aa04236ef93d10c48f9cbe2683209cfc24ac0d31498648bda
+  The emulator, QEMU, private ADB server, and Gradle daemon exited. A process scan found none running.
+
+R3-03 immediate settings changes | December 5, 2026 | Combined R3 base 88e115a
+
+Behavior
+  Language, first day of the week, sunrise and sunset, and Hide lunar dates save as soon as the value changes.
+  Settings stays open. The language selection also changes the screen text immediately.
+  From one widget, each change refreshes that widget. From the app, each change refreshes all placed widgets.
+  Language uses the existing shared preference. Other widgets read it on their next refresh.
+  App-wide changes to a week or visibility option also set that option for future widgets.
+  A change to one option preserves each widget's overrides for other options.
+
+Android 15 emulator results
+  The test compared each widget's RemoteViews in dumpsys appwidget before and after each interaction.
+  On calendar_cover, settings for widget 3 refreshed only ID 3 for each of the four controls.
+  On calendar_inner, app settings refreshed both placed widgets (IDs 3 and 21) for each control.
+  Opening settings or selecting the current language or week start kept all widget views and setting values intact.
+  Back and reopen retained the four selections on both emulators.
+  In Launcher3 on calendar_cover, Add opened settings for a new widget. Back accepted the defaults.
+  The launcher displayed the new widget (ID 28) with DECEMBER, the sun times, and SUN as the first weekday.
+
+Settings screenshots at font scale 1.0
+  docs/screenshots/settings-r3-en-autosave.png  English, calendar_cover, 1080 x 2520 px, 420 dpi
+  docs/screenshots/settings-r3-zh-autosave.png  Chinese, calendar_inner, 1968 x 2184 px, 360 dpi
+  Both full-screen captures show the lunar card at the bottom. The Save button is gone.
+
+Build and cleanup
+  ./gradlew testDebugUnitTest assembleDebug lintDebug passed. All 40 tests passed with zero failures, errors, or skips.
+  Lint reported no issues. The settings tests cover immediate persistence, binding, recreation, repeat selections,
+  updates to one or all widget IDs, preservation of unrelated overrides, and the widget ID returned to the launcher.
+  app/build/outputs/apk/debug/app-debug.apk measured 1,086,336 bytes.
+  The local APK and both installed APKs had the same SHA-256 digest.
+    0d09ba2e723d6b472e93008629820ab5d67df9e3d5742baf184b9387e0292083
+  Both emulators exited. A process scan found no running emulator, QEMU, ADB, Gradle, or Kotlin daemon.
+
+R3-04 split agenda | December 5, 2026 | Combined R3 base 88e115a
+
+Android 15 cover emulator
+  The widget host on calendar_cover used 250 × 110 dp at 420 dpi. Each native screenshot crop measures 656 × 289 px.
+  The before captures used the e085ef2 APK. The after captures used the combined R3 debug APK.
+  Both runs used December 5, the same host bounds, and the same eight visible calendar events.
+  The before list showed five events and "+3 more" below the weekday, date, and lunar header.
+  The after list started at the top of the pane. It showed seven complete 34 px rows and "+1 more".
+  The 26 px footer fit with 1 px to spare. The left month pane matched pixel for pixel in all three pairs.
+  With one visible empty calendar, the pane showed "No events today".
+  Revoking READ_CALENDAR showed "See today's events", "Calendar access is off", and "Allow access".
+  With permission and all calendars hidden, the pane showed "No calendars" and the sync hint.
+  In all three empty states, the space above and below the message differed by at most 1 px.
+
+Screenshots under docs/screenshots/
+  Eight events         split-r3-events-before.png   split-r3-events-after.png
+  No events            split-r3-empty-before.png    split-r3-empty-after.png
+  Permission denied    split-r3-denied-before.png   split-r3-denied-after.png
+  No visible calendars                              split-r3-no-calendars-after.png
+
+Build and cleanup
+  ./gradlew testDebugUnitTest assembleDebug lintDebug passed. All 42 JVM tests passed with zero skips. Lint reported no issues.
+  Tests exercised the optional localized header, the split's hidden header views, row counts, exact fit, overflow, and centered empty states.
+  app/build/outputs/apk/debug/app-debug.apk measured 1,086,445 bytes. The installed APK matched its SHA-256 digest.
+    2211bc077a954d09aca8eb03bda9a31d9c7cfd65e1dfe84214a4ae559e924aec
+  The cover emulator, QEMU, the private ADB server, and the Gradle daemon exited.
+
+exec
+/usr/bin/bash -lc "ls -l .work/{v5-scope*,r304-capture,v5-helpers,android,host} && cat .work/verify-autosave.py && cat README.md | tail -95 && rg --files --hidden -g AGENTS.md -g '"'!'"\\.work' -g '"'!'"\\.git' " in /home/zyin/dev/calendar_widget
+ exited 1 in 0ms:
+-rw-r--r-- 1 zyin zyin   147 Dec  5 07:33 .work/r304-capture
+-rw-r--r-- 1 zyin zyin   394 Dec  5 04:23 .work/v5-helpers
+-rw-r--r-- 1 zyin zyin   775 Dec  5 04:28 .work/v5-scope
+-rw-r--r-- 1 zyin zyin   424 Dec  5 04:29 .work/v5-scope-final.log
+-rw-r--r-- 1 zyin zyin 10688 Dec  5 04:29 .work/v5-scope-host.txt
+-rw-r--r-- 1 zyin zyin  6124 Dec  5 04:29 .work/v5-scope-launcher.txt
+-rw-r--r-- 1 zyin zyin   423 Dec  5 04:28 .work/v5-scope.log
+
+.work/android:
+total 40
+-rw------- 1 zyin zyin 1704 Dec  5 01:40 adbkey
+-rw------- 1 zyin zyin  715 Dec  5 01:40 adbkey.pub
+drwxr-xr-x 4 zyin zyin 4096 Dec  5 02:43 avd
+drwxr-xr-x 2 zyin zyin 4096 Dec  5 01:39 cache
+-rw-r--r-- 1 zyin zyin 2618 Dec  5 01:44 debug.keystore
+-rw-r--r-- 1 zyin zyin    0 Dec  5 01:44 debug.keystore.lock
+-rw-r--r-- 1 zyin zyin 5010 Dec  5 01:40 emu-last-feature-flags.protobuf
+-rw-r--r-- 1 zyin zyin   67 Dec  5 01:40 emu-update-last-check.ini
+-rwxr-xr-x 1 zyin zyin  171 Dec  5 01:40 modem-nv-ram-5562
+-rw-r--r-- 1 zyin zyin   36 Dec  5 01:40 userid
+
+.work/host:
+total 60
+-rw-r--r-- 1 zyin zyin  4169 Dec  5 03:12 aligned.apk
+-rw-r--r-- 1 zyin zyin   427 Dec  5 02:50 AndroidManifest.xml
+-rw-r--r-- 1 zyin zyin   520 Dec  5 03:12 build
+drwxr-xr-x 3 zyin zyin  4096 Dec  5 02:50 classes
+drwxr-xr-x 2 zyin zyin  4096 Dec  5 03:12 dex
+-rw-r--r-- 1 zyin zyin  4169 Dec  5 03:12 host.apk
+-rw-r--r-- 1 zyin zyin  3104 Dec  5 03:12 Host.java
+-rw-r--r-- 1 zyin zyin 12695 Dec  5 03:12 measure.apk
+-rw-r--r-- 1 zyin zyin  5507 Dec  5 03:12 measure.apk.idsig
+import re
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+profile = sys.argv[1]
+serial = {'cover':'emulator-5554','inner':'emulator-5556'}[profile]
+pkg = 'info.zhuoyin.calendarwidget'
+
+def adb(*command):
+    return subprocess.check_output(['adb', '-s', serial, *command])
+
+def widgets():
+    dump = adb('shell', 'dumpsys', 'appwidget').decode().split('\nWidgets:\n')[1].split('\nHosts:')[0]
+    return {int(w):v for w,p,v in re.findall(r'\[\d+\] id=(\d+)\s+host=[^\n]+\s+provider=([^\n]+)\s+host.callbacks=[^\n]+\s+views=(\S+)', dump) if pkg in p}
+
+def prefs():
+    return ET.fromstring(adb('shell','run-as',pkg,'cat','shared_prefs/widget.xml'))
+
+def values():
+    return {e.get('name'):e.get('value',e.text) for e in prefs() if e.get('name').startswith(('week.', 'default','widgetLanguage','hide'))}
+
+def tree():
+    adb('shell','uiautomator','dump','/sdcard/autosave.xml')
+    return ET.fromstring(adb('exec-out','cat','/sdcard/autosave.xml'))
+
+def tap(key):
+    node = next(n for n in tree().iter('node') if n.get('resource-id').endswith('/'+key) or n.get('text') == key)
+    x,y,r,b = map(int,re.findall(r'\d+',node.get('bounds')))
+    adb('shell','input','tap',str((x+r)//2),str((y+b)//2))
+    time.sleep(.25)
+
+def action(keys, target):
+    before = widgets()
+    old = values()
+    for key in keys: tap(key)
+    deadline = time.monotonic()+4
+    while True:
+        after = widgets()
+        changed = {w for w in before if after[w] != before[w]}
+        if changed == target or time.monotonic() > deadline: break
+        time.sleep(.1)
+    assert changed == target,(keys,changed,target)
+    new = values()
+    if not target:
+        assert old == new,(old,new)
+    else:
+        assert old != new,(keys,old,new)
+    print(keys,'refreshed',sorted(changed),flush=True)
+
+def launch(single=False):
+    args = ['--ei','appWidgetId','3'] if single else []
+    adb('shell','am','start','-W','-n',pkg+'/.SettingsActivity',*args)
+    time.sleep(.5)
+
+def capture(name,language):
+    ui = list(tree().iter('node'))
+    texts = {n.get('text') for n in ui}
+    ids = {n.get('resource-id').split('/')[-1] for n in ui}
+    assert {'hide_lunar_hint','hide_lunar','week_choice','language_choice','hide_sun','location_button'} <= ids
+    assert not {'Save','保存'} & texts and 'save' not in ids and language in texts
+    Path('docs/screenshots/settings-r3-'+name+'-autosave.png').write_bytes(adb('exec-out','screencap','-p'))
+
+def back():
+    adb('shell','input','keyevent','4')
+    time.sleep(.4)
+
+actual_hash = adb('shell','pm','path',pkg).decode().strip().split(':')[1]
+print('installed',adb('shell','sha256sum',actual_hash).decode(),flush=True)
+single = profile=='cover'
+target = {3} if single else set(widgets())
+assert 3 in target and len(widgets()) >= 2
+before = widgets()
+old = values()
+launch(single)
+assert widgets() == before and values() == old
+print('initial bind: no option write or widget refresh',flush=True)
+action(['week_choice','Sunday'],set())
+action(['language_choice','English'],set())
+action(['week_choice','Monday'],target)
+action(['hide_sun'],target)
+action(['hide_lunar'],target)
+action(['language_choice','中文'],target)
+scoped = values()
+key = lambda one, default: one+'.3' if single else default
+assert scoped['widgetLanguage'] == 'zh'
+assert scoped[key('week','defaultWeek')] == 'MONDAY'
+assert scoped[key('hideSun','defaultHideSun')] == 'true'
+assert scoped[key('hideLunar','defaultHideLunar')] == 'true'
+back()
+launch(single)
+assert values()==scoped
+ui = list(tree().iter('node'))
+assert any(n.get('text')=='星期一' for n in ui)
+for control,checked in [('hide_sun','false'),('hide_lunar','true')]:
+    assert any(n.get('resource-id').endswith('/'+control) and n.get('checked')==checked for n in ui)
+print('Back and reopen retained all four choices',flush=True)
+action(['hide_sun'],target)
+action(['hide_lunar'],target)
+action(['week_choice','星期日'],target)
+if single:
+    action(['language_choice','English'],target)
+    back()
+    launch()
+    capture('en','English')
+else:
+    capture('zh','中文')
+For a Mac USB install, enable USB debugging on the phone. Connect it to the Mac and accept the debugging prompt. Run these commands from the project directory.
+
+```sh
+adb devices
+./gradlew assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+./gradlew --stop
+```
+
+## Add and configure a widget
+
+1. Touch and hold an empty area on the home screen.
+2. Open **Widgets** and add **Calendar Widget**.
+3. Use the First day of the week dropdown to select Sunday, Monday, or Saturday. Sunday is the default.
+4. For local sun times, tap Location. If Android shows the permission dialog, allow approximate location.
+5. Use Back to return to the home screen and finish placing the 4×4 widget.
+6. Touch and hold the widget until the resize handles appear.
+7. Drag the top or bottom handle inward until the widget spans two rows.
+8. For a 2×2 month, shrink the width to two columns. For a 2×4 placement, keep four columns.
+9. Tap outside the widget to finish.
+
+Select English or 中文 to change the settings screen immediately. All widgets use the same language the next time they refresh. Until you choose a different language, the app follows the system language. It uses 中文 for Chinese and English for other languages.
+
+English shows full month names such as DECEMBER and three-letter headings such as MON. Chinese shows 十二月 and weekday headings such as 一. The first column follows the selected week start. The agenda and app permission explanations use the selected language. Lunar dates use Chinese characters in both languages.
+
+The Sunrise and sunset switch next to Location starts on. Turn it off to give the month name the full header width. Hide lunar dates removes the lunar labels and enlarges the Gregorian numbers. During widget setup or reconfiguration, these switches and the week start apply to that widget. Each change saves immediately. From the app drawer, a change updates all placed widgets and sets the default for new widgets. From one widget, only that widget refreshes immediately.
+
+| Feature | Emulator screenshots |
+|---|---|
+| Settings | [English](docs/screenshots/settings-r3-en-autosave.png) · [中文](docs/screenshots/settings-r3-zh-autosave.png) |
+| Language at 2×2 | [DECEMBER](docs/screenshots/lunar-after-cover-2x2-en.png) · [十二月, Monday first](docs/screenshots/widget-cover-2x2-zh.png) |
+| Hide options at 110 dp | [Sun times hidden](docs/screenshots/widget-cover-110dp-zh-hidden-sun.png) · [Lunar dates hidden in a six-row month](docs/screenshots/widget-inner-110dp-en-hidden-lunar-six-rows.png) |
+| Calendar permission | [English](docs/screenshots/agenda-cover-236x112-denied-en.png) · [中文](docs/screenshots/agenda-cover-236x112-denied-zh.png) · [Short button at minimum width](docs/screenshots/agenda-cover-205x96-denied-en.png) |
+
+Tap the calendar grid to open the current date in Google Calendar. If Google Calendar cannot handle the request, the widget tries other installed calendar apps. Google Calendar has no stable public API to force Month view and can reopen its last view. [R2-01 device report](docs/calendar_month_view.md)
+
+## Today’s events
+
+The split shows today’s date in the month grid. The right pane uses its full height for events and centers the message when the list is empty. [Events](docs/screenshots/split-r3-events-after.png) · [No events](docs/screenshots/split-r3-empty-after.png) · [Calendar access off](docs/screenshots/split-r3-denied-after.png) · [No calendars](docs/screenshots/split-r3-no-calendars-after.png)
+
+Open Calendar Widget settings and tap **Allow access** to grant the Android calendar permission (`READ_CALENDAR`). The month and sun times work without calendar access.
+
+Enable calendar sync for your Google account and make its calendar visible on the device. Other visible device calendars work too. The widget reads occurrences from Android’s CalendarContract, including recurring events. It uses no Google sign-in or network permission.
+
+The agenda includes events that overlap today in the phone’s time zone. It skips hidden calendars and declined invitations. All-day events use the calendar date stored in UTC. Events that span the entire local day also appear as **All day**. These entries come first, in title order.
+
+Timed events follow in start-time order. An event that began yesterday shows a dash and its end time, such as **–7:10 AM**. An event that continues into tomorrow shows its start time. Times follow the system clock format. When the list is full, **+N more** counts the remaining events.
+
+Tap the compact agenda to open today in your calendar app. On a roomier split, tap an event to open its details.
+
+| Agenda message | What to do |
+|---|---|
+| See today’s events / Allow access | Tap the agenda to request permission. If Android blocked further prompts, enable Calendar in app permissions. |
+| No calendars | Add or sync a calendar account and make a calendar visible. |
+| No events today | Tap to open today. The visible calendars have no matching events. |
+
+## Location and refresh
+
+If location access is off, tap Location to request approximate location. Android shows the permission dialog on the first request and when it allows another request. If Android blocks further requests or location access is already on, Location opens App info. Choose Permissions, then Location to change access.
+
+Approximate location is sufficient. Precise permission also permits GPS fixes. The app requests a fresh location while its settings screen is open. It saves the most recent coordinates in private app storage. Clearing the app data removes them.
+
+Without permission, the widget uses saved coordinates. Without a saved location, both times show `--:--`. Tap the sun times to reopen settings. The location hint appears when the month name leaves enough room. The times follow the phone’s time zone and 12-hour or 24-hour clock.
+
+For updates while traveling, grant location access and tap Location again. Open Permissions, then Location. If Android offers Allow all the time, select it. The widget then receives location fixes from other location clients. Travel updates depend on Android delivering a fix. Without background access, open the app to refresh the saved coordinates.
+
+The widget schedules an inexact alarm for the next local midnight. Android can delay delivery during sleep. Date, time, time zone, locale, boot, and location events also refresh the widget. Granting calendar permission refreshes the agenda immediately. Android also requests a refresh every 30 minutes and can delay it during sleep.
+
+## Calendar and layout
+
+The JVM tests use the same pure Kotlin lunar table as the widget. The table encodes month lengths and leap months for lunar years 1900 through 2100. Its source is ICU 78.3’s Chinese calendar evaluated at noon in UTC+08. Outside the table, Android ICU supplies the conversion. On day one the widget shows the month name, including the leap-month prefix 闰. The test fixtures include 2026-02-17 (正月) and 2026-12-05 (十月廿七). [Hong Kong Observatory conversion table](https://www.hko.gov.hk/en/gts/time/calendar/pdf/files/2026e.pdf)
+
+The offline solar calculation uses NOAA’s fractional-year equations and a 90.833° zenith. On December 5, 2026, the U.S. Naval Observatory gives 07:05 and 16:29 EST for New York. The tests allow three minutes for this approximation. Terrain and weather can affect observed times. If the sun does not rise or set that day, its time shows `--:--`. [NOAA equations](https://gml.noaa.gov/grad/solcalc/solareqns.PDF) · [U.S. Naval Observatory reference](https://aa.usno.navy.mil/api/rstt/oneday?date=2026-12-05&coords=40.7128%2C-74.0060&tz=-5)
+
+The launcher determines how much space each cell occupies. The widget uses that space in density-independent pixels (dp) to choose a layout. Android 12 and later support a set of layouts for the sizes a launcher reports. Earlier versions use the portrait and landscape bounds.
+
+The widget reserves a square as tall as the widget for the month. Below 170 dp tall, the agenda appears when the width exceeds the height by at least 109 dp. At 170 dp tall and above, it needs 154 dp of extra width. These taller splits use the Small layout, with more space for week rows and events as the height grows.
+
+In Launcher3 portrait, four columns and two rows give 515.56×265.78 dp on the inner profile, enough for both panes. The same placement gives 303.24×291.81 dp on the cover profile and shows only the month. [Inner portrait 2×4 screenshot](docs/screenshots/inner-2x4-launcher-portrait.png)
+
+On Android 12 and later, the app uses the launcher’s reported sizes. If the launcher supplies none, eight fallback sizes include a 230×100 dp split. Android 8–11 divides the available pane space 44:56. [Split layout design](docs/design/v3/DESIGN_2X4.md)
+
+| Layout | When it applies | What changes |
+|---|---|---|
+| Tiny | Either dimension below 170 dp | Compact header, two-line location hint, and a highlight that fits today’s text |
+| Micro | Tiny with less than 11.54 dp per week after reserving 34 dp | Shorter header and smaller margins leave more room for lunar dates |
+| Small | Remaining sizes below 240 dp wide or 250 dp tall | One-line location hint and more room between dates |
+| Medium | Remaining sizes below 310 dp wide or 320 dp tall | Larger header and date text, including the nominal 250×250 dp default |
+| Large | At least 310×320 dp | Largest text and wider margins for 5×5 and larger placements |
+
+At exactly 110×110 dp, a six-row month uses 4.56 dp lunar text. It measures about 12 pixels on the cover profile and 10 pixels on the inner profile. At that size, dense characters and dim adjacent-month dates are hard to read at a glance. Each lunar label stays on screen. Resizing outward makes it easier to read. Widget text uses dp so a larger system font setting cannot push a date off its row. [110 dp cover screenshot](docs/screenshots/cover-110dp.png) · [96 dp inner screenshot](docs/screenshots/inner-96dp.png)
+
+The lunar palette increases contrast for weekdays, weekends, adjacent dates, and today. At 110 dp the five-row lunar size stays at 5.47 dp and the six-row size stays at 4.56 dp. [Cover before](docs/screenshots/lunar-before-cover-110dp.png) · [Cover after](docs/screenshots/lunar-after-cover-110dp-en.png) · [Inner before](docs/screenshots/lunar-before-inner-110dp.png) · [Inner after](docs/screenshots/lunar-after-inner-110dp-en.png)
+
+The build evidence records JVM tests, lint, APK hashes, and emulator runs. The R2-01 note records the month tap on both Z Fold 8 screens. The latest visual tests used Android 15 emulators. Physical Fold and Android 8–11 launcher testing remain open. [Build evidence](docs/build_evidence.txt) · [R2-01 device report](docs/calendar_month_view.md)
+
+exec
+/usr/bin/bash -lc 'cat app/src/test/java/info/zhuoyin/calendarwidget/SettingsActivityTest.kt' in /home/zyin/dev/calendar_widget
+ succeeded in 0ms:
+package info.zhuoyin.calendarwidget
+
+import android.Manifest.permission.ACCESS_COARSE_LOCATION
+import android.Manifest.permission.READ_CALENDAR
+import android.app.Activity
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Intent
+import android.content.pm.PackageManager.PERMISSION_DENIED
+import android.provider.Settings
+import android.widget.Button
+import android.widget.RemoteViews
+import android.widget.Switch
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadows.ShadowAppWidgetManager
+import org.robolectric.shadows.ShadowListPopupWindow
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class SettingsActivityTest {
+    private fun openSettings() = Robolectric.buildActivity(SettingsActivity::class.java).setup().get()
+
+    private fun select(activity: SettingsActivity, button: Int, index: Int) {
+        activity.findViewById<Button>(button).performClick()
+        assertTrue(ShadowListPopupWindow.getLatestListPopupWindow().performItemClick(index))
+    }
+
+    private fun tapLocation(activity: SettingsActivity) {
+        activity.findViewById<Button>(R.id.location_button).performClick()
+    }
+
+    private fun assertAppInfo(activity: SettingsActivity) {
+        val intent = shadowOf(activity).nextStartedActivity
+        assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, intent.action)
+        assertEquals("package:${activity.packageName}", intent.dataString)
+    }
+
+    @Test fun locationDenialSurvivesReopenAndStillAllowsRetryWithRationale() {
+        val first = openSettings()
+        tapLocation(first)
+        val request = shadowOf(first).lastRequestedPermission
+        assertArrayEquals(arrayOf(ACCESS_COARSE_LOCATION), request.requestedPermissions)
+        first.onRequestPermissionsResult(request.requestCode, request.requestedPermissions, intArrayOf(PERMISSION_DENIED))
+
+        val retry = openSettings()
+        shadowOf(retry.packageManager).setShouldShowRequestPermissionRationale(ACCESS_COARSE_LOCATION, true)
+        tapLocation(retry)
+        assertArrayEquals(arrayOf(ACCESS_COARSE_LOCATION), shadowOf(retry).lastRequestedPermission.requestedPermissions)
+
+        val denied = openSettings()
+        shadowOf(denied.packageManager).setShouldShowRequestPermissionRationale(ACCESS_COARSE_LOCATION, false)
+        tapLocation(denied)
+        assertAppInfo(denied)
+        denied.findViewById<Button>(R.id.allow_calendar).performClick()
+        assertArrayEquals(arrayOf(READ_CALENDAR), shadowOf(denied).lastRequestedPermission.requestedPermissions)
+    }
+
+    @Test fun locationGrantInAppInfoAllowsManagementAndClearsOldDenial() {
+        val first = openSettings()
+        tapLocation(first)
+        val request = shadowOf(first).lastRequestedPermission
+        first.onRequestPermissionsResult(request.requestCode, request.requestedPermissions, intArrayOf(PERMISSION_DENIED))
+        shadowOf(first.application).grantPermissions(ACCESS_COARSE_LOCATION)
+        val granted = openSettings()
+        tapLocation(granted)
+        assertAppInfo(granted)
+        assertNull(shadowOf(granted).lastRequestedPermission)
+
+        shadowOf(granted.application).denyPermissions(ACCESS_COARSE_LOCATION)
+        val revoked = openSettings()
+        tapLocation(revoked)
+        assertArrayEquals(arrayOf(ACCESS_COARSE_LOCATION), shadowOf(revoked).lastRequestedPermission.requestedPermissions)
+    }
+
+    @Test fun sunSwitchSavesBothStatesImmediately() {
+        val first = openSettings()
+        val toggle = first.findViewById<Switch>(R.id.hide_sun)
+        assertTrue(toggle.isChecked)
+        toggle.performClick()
+        assertFalse(first.isFinishing)
+        assertTrue(MonthWidget.preferences(first).getBoolean("defaultHideSun", false))
+
+        val second = openSettings()
+        val saved = second.findViewById<Switch>(R.id.hide_sun)
+        assertFalse(saved.isChecked)
+        saved.performClick()
+        assertFalse(MonthWidget.preferences(second).getBoolean("defaultHideSun", true))
+    }
+
+    @Test fun bindingRecreationAndReselectingTheCurrentValuesDoNotWritePreferences() {
+        val controller = Robolectric.buildActivity(SettingsActivity::class.java).setup()
+        val activity = controller.get()
+        val prefs = MonthWidget.preferences(activity)
+        assertTrue(prefs.all.isEmpty())
+        select(activity, R.id.language_choice, 0)
+        select(activity, R.id.week_choice, 0)
+        assertTrue(prefs.all.isEmpty())
+
+        activity.findViewById<Switch>(R.id.hide_lunar).performClick()
+        assertEquals(mapOf("defaultHideLunar" to true), prefs.all)
+        controller.recreate()
+        assertTrue(controller.get().findViewById<Switch>(R.id.hide_lunar).isChecked)
+        assertEquals(mapOf("defaultHideLunar" to true), prefs.all)
+    }
+
+    @Test fun languageAndWeekSaveWhileSettingsRemainOpen() {
+        val activity = openSettings()
+        select(activity, R.id.week_choice, 1)
+        val prefs = MonthWidget.preferences(activity)
+        assertEquals(mapOf("defaultWeek" to "MONDAY"), prefs.all)
+        select(activity, R.id.language_choice, 1)
+        assertEquals(mapOf("defaultWeek" to "MONDAY", "widgetLanguage" to "zh"), prefs.all)
+        assertEquals("星期一", activity.findViewById<Button>(R.id.week_choice).text.toString())
+        assertFalse(activity.isFinishing)
+        val reopened = openSettings()
+        assertEquals("中文", reopened.findViewById<Button>(R.id.language_choice).text.toString())
+        assertEquals("星期一", reopened.findViewById<Button>(R.id.week_choice).text.toString())
+    }
+
+    @Test fun widgetConfigurationReturnsItsIdEvenWhenTheUserKeepsTheDefaults() {
+        val intent = Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE)
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 17)
+        val activity = Robolectric.buildActivity(SettingsActivity::class.java, intent).setup().get()
+        assertEquals(Activity.RESULT_OK, shadowOf(activity).resultCode)
+        assertEquals(17, shadowOf(activity).resultIntent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0))
+        assertTrue(MonthWidget.preferences(activity).all.isEmpty())
+    }
+
+    @Implements(AppWidgetManager::class)
+    class RecordingWidgetManager : ShadowAppWidgetManager() {
+        companion object {
+            val updates = LinkedBlockingQueue<Int>()
+        }
+
+        @Implementation
+        public override fun updateAppWidget(appWidgetId: Int, views: RemoteViews) {
+            updates.add(appWidgetId)
+        }
+    }
+
+    @Test
+    @Config(shadows = [RecordingWidgetManager::class])
+    fun changingOneOptionRefreshesItsScopeAndPreservesOtherWidgetOverrides() {
+        val activity = openSettings()
+        val manager = shadowOf(AppWidgetManager.getInstance(activity))
+        val provider = ComponentName(activity, MonthWidget::class.java)
+        manager.bindAppWidgetId(11, provider)
+        manager.bindAppWidgetId(12, provider)
+        val prefs = MonthWidget.preferences(activity)
+        prefs.edit().putString("week.11", "SATURDAY").putBoolean("hideLunar.12", true).apply()
+
+        select(activity, R.id.week_choice, 1)
+        val updates = RecordingWidgetManager.updates
+        assertEquals(setOf(11, 12), setOf(updates.poll(5, TimeUnit.SECONDS), updates.poll(5, TimeUnit.SECONDS)))
+        assertEquals("MONDAY", WidgetOptions.read(activity, 11).week.name)
+        assertEquals("MONDAY", WidgetOptions.read(activity, 12).week.name)
+        assertTrue(WidgetOptions.read(activity, 12).hideLunar)
+
+        val intent = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 11)
+        val single = Robolectric.buildActivity(SettingsActivity::class.java, intent).setup().get()
+        select(single, R.id.week_choice, 1)
+        single.findViewById<Switch>(R.id.hide_sun).performClick()
+        assertEquals(11, updates.poll(5, TimeUnit.SECONDS))
+        assertNull(updates.peek())
+        assertTrue(WidgetOptions.read(activity, 11).hideSun)
+        assertFalse(WidgetOptions.read(activity, 12).hideSun)
+        assertFalse(prefs.contains("defaultHideSun"))
+    }
+}
+
+exec
+/usr/bin/bash -lc 'cat .work/{env,setup,v5-helpers,r304-capture} && cat .work/android/avd/calendar_cover.ini && ls .work/r3* && cat .work/verify-config-exit.py && cat .work/{host/Host.java,host/build}' in /home/zyin/dev/calendar_widget
+ succeeded in 0ms:
+export JAVA_HOME="$HOME/Android/jdk-17"
+export ANDROID_HOME="$HOME/Android/Sdk"
+export ANDROID_USER_HOME="$PWD/.work/android"
+export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+export GRADLE_USER_HOME="$PWD/.work/gradle"
+export PATH="$JAVA_HOME/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+export ANDROID_ADB_SERVER_PORT=5042
+export ADB_SERVER_SOCKET=tcp:localhost:5042
+source .work/env
+export ANDROID_SERIAL="emulator-$1"
+adb wait-for-device
+until [[ $(adb shell getprop sys.boot_completed | tr -d '\r') == 1 ]]; do sleep 1; done
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell wm dismiss-keyguard
+adb shell settings put system screen_off_timeout 1800000
+adb shell settings put global auto_time 0
+adb shell settings put global auto_time_zone 0
+adb shell cmd alarm set-timezone America/New_York
+adb shell cmd alarm set-time 1800104400000
+adb shell date
+adb install -r -g app/build/outputs/apk/debug/app-debug.apk
+adb shell am start -n info.zhuoyin.calendarwidget/.SettingsActivity
+adb emu geo fix -74.0060 40.7128
+sleep 1
+adb shell input keyevent 3
+set -e
+source .work/env
+export ANDROID_SERIAL=emulator-$port
+tap() { python .work/ui.py "$port" tap "$1"; sleep .3; }
+screen() { python .work/v5-shot.py "$port" "$1"; }
+settings() { adb shell am start -n info.zhuoyin.calendarwidget/.SettingsActivity >/dev/null; sleep .6; }
+host() { bash .work/v3-host "$port" "$1" "$2" >/dev/null; sleep 2.3; }
+home() { adb shell input keyevent 3; sleep .6; }
+set -eu
+source .work/env
+export ANDROID_SERIAL=emulator-5554
+bash .work/v3-host 5554 250 110
+sleep 2
+python .work/v3-capture.py 5554 "split-r3-$1"
+avd.ini.encoding=UTF-8
+path=/home/zyin/dev/calendar_widget/.work/android/avd/calendar_cover.avd
+path.rel=avd/calendar_cover.avd
+target=android-35
+.work/r304-build.log
+.work/r304-capture
+.work/r304-emulator.log
+.work/r304-review.png
+.work/r3-build.log
+.work/r3-emulator.log
+.work/r3-final-build.log
+.work/r3-ui.py
+.work/r3-visual.jpg
+from pathlib import Path
+import sys
+sys.argv.append('cover')
+exec(Path('.work/verify-autosave.py').read_text().split('actual_hash =')[0])
+adb('shell','input','keyevent','3')
+time.sleep(.4)
+before = widgets()
+old = values()
+adb('shell','am','start','-W','-a','android.appwidget.action.APPWIDGET_CONFIGURE','-n',pkg+'/.SettingsActivity','--ei','appWidgetId','3')
+time.sleep(.5)
+assert widgets() == before and values()==old
+back()
+time.sleep(1)
+after=widgets()
+changed = {w for w in before if after[w] != before[w]}
+print('Back with defaults refreshed',changed)
+assert changed=={3} and values()==old
+package widget.measure;
+
+import android.app.Activity;
+import android.appwidget.*;
+import android.content.ComponentName;
+import android.os.Bundle;
+import android.util.*;
+import android.view.*;
+import android.widget.*;
+import java.util.*;
+
+public class Host extends Activity {
+    AppWidgetHost host;
+    int id;
+    public void onCreate(Bundle b) {
+        super.onCreate(b);
+        int width = getIntent().getIntExtra("width", 110);
+        int height = getIntent().getIntExtra("height", 110);
+        host = new AppWidgetHost(this, 980) {
+            protected AppWidgetHostView onCreateView(android.content.Context context, int widgetId, AppWidgetProviderInfo info) {
+                return new AppWidgetHostView(context) {
+                    public void updateAppWidget(RemoteViews views) {
+                        if (views != null) {
+                            android.os.Parcel parcel = android.os.Parcel.obtain();
+                            views.writeToParcel(parcel, 0);
+                            Log.i("WidgetParcel", "size=" + parcel.dataSize());
+                            parcel.recycle();
+                        }
+                        super.updateAppWidget(views);
+                    }
+                };
+            }
+        };
+        id = host.allocateAppWidgetId();
+        AppWidgetManager manager = AppWidgetManager.getInstance(this);
+        String pkg = "info.zhuoyin.calendarwidget";
+        ComponentName component = new ComponentName(pkg, pkg+".MonthWidget");
+        Bundle options = new Bundle();
+        int count = getIntent().getIntExtra("count", 1);
+        ArrayList<SizeF> sizes = new ArrayList<>();
+        for (int i=0; i<count; i++) sizes.add(new SizeF(width+i,height));
+        options.putParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES, sizes);
+        if (!manager.bindAppWidgetIdIfAllowed(id,component,options)) throw new IllegalStateException("Cannot bind");
+        host.startListening();
+        AppWidgetHostView widget = host.createView(this,id,manager.getAppWidgetInfo(id));
+        widget.setPadding(0,0,0,0);
+        FrameLayout frame = new FrameLayout(this);
+        frame.setBackgroundColor(0xff303038);
+        float density=getResources().getDisplayMetrics().density;
+        frame.addView(widget,new FrameLayout.LayoutParams(Math.round(width*density),Math.round(height*density),Gravity.CENTER));
+        setContentView(frame);
+        widget.postDelayed(()->measure(widget),1800);
+    }
+    void measure(View v) {
+        if (v instanceof TextView && v.getId()!=View.NO_ID) {
+            TextView t = (TextView)v;
+            if(t.getLayout()==null) return;
+            Log.i("WidgetMetrics",t.getText()+" "+t.getTextSize()+"px "+t.getWidth()+"x"+t.getHeight()+
+                " lineWidth="+t.getLayout().getLineWidth(0)+" lineBox="+t.getLayout().getHeight());
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup g=(ViewGroup)v;for(int i=0;i<g.getChildCount();i++)measure(g.getChildAt(i));
+        }
+    }
+    protected void onDestroy(){host.stopListening();host.deleteAppWidgetId(id);super.onDestroy();}
+}
+set -e
+bt="$ANDROID_HOME/build-tools/35.0.0"
+platform="$ANDROID_HOME/platforms/android-35/android.jar"
+javac -source 8 -target 8 -cp "$platform" -d classes Host.java
+"$bt/d8" --lib "$platform" --min-api 31 --output dex classes/widget/measure/Host*.class
+"$bt/aapt2" link -I "$platform" --manifest AndroidManifest.xml -o host.apk
+jar uf host.apk -C dex classes.dex
+"$bt/zipalign" -f 4 host.apk aligned.apk
+"$bt/apksigner" sign --ks "$ANDROID_USER_HOME/debug.keystore" --ks-pass pass:android --out measure.apk aligned.apk
+
+exec
+/usr/bin/bash -lc 'source .work/env && adb start-server && exec emulator -avd calendar_cover -port 5554 -no-window -no-snapshot -no-audio -gpu swiftshader_indirect > .work/r4-emulator.log 2>&1' in /home/zyin/dev/calendar_widget
+apply patch
+patch: completed
+/home/zyin/dev/calendar_widget/app/src/main/java/info/zhuoyin/calendarwidget/SettingsActivity.kt
+/home/zyin/dev/calendar_widget/app/src/main/java/info/zhuoyin/calendarwidget/WidgetPreferences.kt
+/home/zyin/dev/calendar_widget/app/src/test/java/info/zhuoyin/calendarwidget/SettingKindTest.kt
+/home/zyin/dev/calendar_widget/app/src/test/java/info/zhuoyin/calendarwidget/SettingsActivityTest.kt
+diff --git a/app/src/main/java/info/zhuoyin/calendarwidget/SettingsActivity.kt b/app/src/main/java/info/zhuoyin/calendarwidget/SettingsActivity.kt
+index 3505ebaf762e42694d189185646ff40e17a37adb..8791896dcc49918835bd5b4f95b361919416907c
+--- a/app/src/main/java/info/zhuoyin/calendarwidget/SettingsActivity.kt
++++ b/app/src/main/java/info/zhuoyin/calendarwidget/SettingsActivity.kt
+@@ -96,7 +96,7 @@
+         findViewById<TextView>(R.id.scope).setText(if (single) R.string.settings_scope_this else R.string.settings_scope_all)
+         dropdown(R.id.language_choice, listOf(R.string.language_en, R.string.language_zh), language.ordinal) {
+             language = WidgetLanguage.entries[it]
+-            applySetting { putString("widgetLanguage", language.locale.language) }
++            applySetting(SettingKind.LANGUAGE) { putString("widgetLanguage", language.locale.language) }
+             renderSettings()
+         }
+         dropdown(R.id.week_choice, listOf(R.string.sunday, R.string.monday, R.string.saturday), options.week.ordinal) {
+@@ -166,7 +166,7 @@
+     }
+ 
+     private fun applyOption(defaultKey: String, widgetKey: String, write: SharedPreferences.Editor.(String) -> Unit) {
+-        applySetting { ids ->
++        applySetting(SettingKind.WIDGET_OPTION) { ids ->
+             if (single) {
+                 write("$widgetKey.$id")
+             } else {
+@@ -177,15 +177,15 @@
+         }
+     }
+ 
+-    private fun applySetting(write: SharedPreferences.Editor.(IntArray) -> Unit) {
+-        val ids = if (single) intArrayOf(id) else MonthWidget.ids(this)
++    private fun applySetting(kind: SettingKind, write: SharedPreferences.Editor.(IntArray) -> Unit) {
++        val ids = if (kind.refreshesAllWidgets(single)) MonthWidget.ids(this) else intArrayOf(id)
+         val editor = MonthWidget.preferences(this).edit()
+         editor.write(ids)
+         editor.apply()
+         if (ids.isNotEmpty()) {
+             MonthWidget.update(this, ids)
+             MonthWidget.schedule(this)
+-            widgetRendered = true
++            if (id in ids) widgetRendered = true
+         }
+     }
+ 
+diff --git a/app/src/main/java/info/zhuoyin/calendarwidget/WidgetPreferences.kt b/app/src/main/java/info/zhuoyin/calendarwidget/WidgetPreferences.kt
+index 8bab9c82188a15e423accafa6b211718863a9bd8..fa25a8cb3897ccc4c0f2212e48573c2edf54fc95
+--- a/app/src/main/java/info/zhuoyin/calendarwidget/WidgetPreferences.kt
++++ b/app/src/main/java/info/zhuoyin/calendarwidget/WidgetPreferences.kt
+@@ -5,6 +5,12 @@
+ import info.zhuoyin.calendarwidget.core.WeekStart
+ import info.zhuoyin.calendarwidget.core.WidgetLanguage
+ 
++internal enum class SettingKind {
++    LANGUAGE, WIDGET_OPTION;
++
++    fun refreshesAllWidgets(singleWidget: Boolean) = this == LANGUAGE || !singleWidget
++}
++
+ internal fun Context.widgetLanguage(): WidgetLanguage {
+     val code = MonthWidget.preferences(this).getString("widgetLanguage", resources.configuration.locales[0].language)
+     return if (code == "zh") WidgetLanguage.ZH else WidgetLanguage.EN
+diff --git a/app/src/test/java/info/zhuoyin/calendarwidget/SettingKindTest.kt b/app/src/test/java/info/zhuoyin/calendarwidget/SettingKindTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..63c90fc7c9e6ac5e763c93610298028ee5b0610e
+--- /dev/null
++++ b/app/src/test/java/info/zhuoyin/calendarwidget/SettingKindTest.kt
+@@ -0,0 +1,14 @@
++package info.zhuoyin.calendarwidget
++
++import org.junit.Assert.assertFalse
++import org.junit.Assert.assertTrue
++import org.junit.Test
++
++class SettingKindTest {
++    @Test fun refreshScopeDependsOnTheSettingAndWhereSettingsOpened() {
++        assertTrue(SettingKind.LANGUAGE.refreshesAllWidgets(singleWidget = true))
++        assertTrue(SettingKind.LANGUAGE.refreshesAllWidgets(singleWidget = false))
++        assertFalse(SettingKind.WIDGET_OPTION.refreshesAllWidgets(singleWidget = true))
++        assertTrue(SettingKind.WIDGET_OPTION.refreshesAllWidgets(singleWidget = false))
++    }
++}
+diff --git a/app/src/test/java/info/zhuoyin/calendarwidget/SettingsActivityTest.kt b/app/src/test/java/info/zhuoyin/calendarwidget/SettingsActivityTest.kt
+index 1adc3810b56d02d3bc2fce8d967f6bca1e7e5a2d..2e6ab20f17f21dc184f54a4551a42ed32c5fe355
+--- a/app/src/test/java/info/zhuoyin/calendarwidget/SettingsActivityTest.kt
++++ b/app/src/test/java/info/zhuoyin/calendarwidget/SettingsActivityTest.kt
+@@ -179,5 +179,10 @@
+         assertTrue(WidgetOptions.read(activity, 11).hideSun)
+         assertFalse(WidgetOptions.read(activity, 12).hideSun)
+         assertFalse(prefs.contains("defaultHideSun"))
++
++        select(single, R.id.language_choice, 1)
++        assertEquals(setOf(11, 12), setOf(updates.poll(5, TimeUnit.SECONDS), updates.poll(5, TimeUnit.SECONDS)))
++        assertEquals("zh", prefs.getString("widgetLanguage", null))
++        assertTrue(WidgetOptions.read(activity, 12).hideLunar)
+     }
+ }
+
+exec
+/usr/bin/bash -lc 'source .work/env && adb devices && tail -20 .work/r4-emulator.log && cat .work/ui.py && cat app/src/main/AndroidManifest.xml && cat .work/v3-host' in /home/zyin/dev/calendar_widget
+ succeeded in 0ms:
+List of devices attached
+emulator-5554	device
+
+INFO         |   androidboot.qemu.hwcodec.vpxdec=2
+INFO         |   androidboot.qemu.settings.system.screen_off_timeout=2147483647
+INFO         |   androidboot.qemu.skin=1080x2520
+INFO         |   androidboot.qemu.virtiowifi=1
+INFO         |   androidboot.qemu.vsync=60
+INFO         |   androidboot.serialno=EMULATOR37X3X10X0
+INFO         |   androidboot.vbmeta.digest=602b0c809848f3be570a96601071931225108ec3b3739d99a1dc41db38efe83c
+INFO         |   androidboot.vbmeta.hash_alg=sha256
+INFO         |   androidboot.vbmeta.size=6720
+INFO         |   androidboot.veritymode=enforcing
+WARNING: cannnot unmap ptr 0x7f16da801000 as it is in the protected range from 0x7f163a800000 to 0x7f16daa00000
+INFO         | Monitoring duration of emulator setup.
+INFO         | Successfully initialized netsim WiFi
+INFO         | Activated packet streamer for bluetooth emulation
+INFO         | Setting display: 0 configuration to: 1080x2520, dpi: 420x420 
+INFO         | setDisplayActiveConfig: id:0, 1080x2520
+INFO         | emulatorSetupEnvironment: Environment scene is not required
+USER_INFO    | Emulator is performing a full startup. This may take upto two minutes, or more.
+INFO         | Boot completed in 14009 ms
+INFO         | Increasing screen off timeout, logcat buffer size to 2M.
+import sys,subprocess,re,xml.etree.ElementTree as E,time
+port=sys.argv[1]; args=sys.argv[2:]
+def adb(*cmd): return subprocess.check_output(['adb','-s','emulator-'+port,*map(str,cmd)])
+def dump():
+    adb('shell','uiautomator','dump','/sdcard/w.xml')
+    return E.fromstring(adb('exec-out','cat','/sdcard/w.xml'))
+def coords(n): return list(map(int,re.findall(r'\d+',n.get('bounds'))))
+if args and args[0]=='shell': print(adb('shell',*args[1:]).decode());exit()
+nodes=list(dump().iter('node'))
+for n in nodes:
+    vals=[n.get(i,'') for i in ('resource-id','text','content-desc')]
+    if not args:
+        if any(vals): print(*vals, n.get('bounds'))
+    elif args[1] in vals or vals[0].endswith('/'+args[1]):
+        x1,y1,x2,y2=coords(n);x=(x1+x2)//2;y=(y1+y2)//2
+        if args[0]=='drag': adb('shell','input','draganddrop',x,y,*args[2:],'700')
+        elif args[0]=='hold': adb('shell','input','swipe',x,y,x,y,'900')
+        else: adb('shell','input','tap',x,y)
+        break
+else:
+    if args: sys.exit('missing '+args[1])
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <queries><package android:name="com.google.android.calendar" /></queries>
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <uses-feature android:name="android.hardware.location.network" android:required="false" />
+    <application android:label="@string/app_name" android:allowBackup="false"
+        android:fullBackupContent="false" android:dataExtractionRules="@xml/data_extraction"
+        android:supportsRtl="true"
+        android:theme="@style/SettingsTheme" android:icon="@drawable/app_icon">
+        <activity android:name=".SettingsActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".OpenCalendarActivity" android:exported="false"
+            android:excludeFromRecents="true" android:theme="@android:style/Theme.NoDisplay" />
+        <receiver android:name=".MonthWidget" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/month_widget" />
+        </receiver>
+    </application>
+</manifest>
+source .work/env
+export ANDROID_SERIAL=emulator-$1
+adb shell am start -n widget.measure/.Host -f 0x10008000 --ei width "$2" --ei height "$3"
+
+exec
+/usr/bin/bash -lc 'source .work/env && ./gradlew testDebugUnitTest assembleDebug lintDebug > .work/r4-build.log 2>&1' in /home/zyin/dev/calendar_widget
+exec
+/usr/bin/bash -lc "source .work/env && adb shell input keyevent KEYCODE_WAKEUP && adb shell wm dismiss-keyguard && adb shell input keyevent 3 && adb shell date && adb shell dumpsys appwidget | sed -n '/"'^Widgets:/,/''^Hosts:/p'"' | rg ' id=|host=|views=' && python .work/ui.py 5554 | rg -v '/(day|lunar)' | cut -c1-170 | head -80" in /home/zyin/dev/calendar_widget
+ succeeded in 1818ms:
+Sat Dec  5 08:16:22 EST 2026
+  [0] id=28
+    host=HostId{user:0, app:10120, hostId:1024, pkg:com.android.launcher3}
+    views=android.widget.RemoteViews@688244f
+  [1] id=6
+    host=HostId{user:0, app:10120, hostId:1024, pkg:com.android.launcher3}
+    views=android.widget.RemoteViews@721b7dc
+  [2] id=2
+    host=HostId{user:0, app:10120, hostId:1026, pkg:com.android.launcher3}
+    views=android.widget.RemoteViews@a82d7ba
+  [3] id=3
+    host=HostId{user:0, app:10120, hostId:1024, pkg:com.android.launcher3}
+    views=android.widget.RemoteViews@b4cb66b
+  [4] id=26
+    host=HostId{user:0, app:10149, hostId:980, pkg:widget.measure}
+    views=android.widget.RemoteViews@10075c8
+android:id/content   [0,0][1080,2520]
+com.android.launcher3:id/launcher   [0,0][1080,2520]
+com.android.launcher3:id/drag_layer   [0,0][1080,2520]
+com.android.launcher3:id/scrim_view   [0,0][1080,2520]
+com.android.launcher3:id/workspace   [0,0][1080,2520]
+com.android.launcher3:id/search_container_workspace   [23,164][1057,563]
+com.android.launcher3:id/qsb_widget  Search [23,164][1057,563]
+com.android.quicksearchbox:id/search_plate   [23,265][1057,461]
+com.android.quicksearchbox:id/search_icon   [48,300][174,426]
+com.android.quicksearchbox:id/search_widget_text   [174,306][1021,420]
+ Gallery Gallery [230,1760][437,2159]
+  Home [0,136][1080,2394]
+com.android.launcher3:id/overview_actions_view   [0,2048][1080,2520]
+com.android.launcher3:id/page_indicator   [0,2163][1080,2226]
+com.android.launcher3:id/hotseat   [0,2226][1080,2520]
+ Phone Phone [23,2226][230,2392]
+ Messaging Messaging [230,2226][437,2392]
+ WebView Browser Tester WebView Browser Tester [644,2226][851,2392]
+ Camera Camera [851,2226][1057,2392]
+
+exec
+/usr/bin/bash -lc "source .work/env && adb shell input swipe 950 1250 130 1250 350 && sleep 0.3 && python .work/ui.py 5554 | rg 'workspace|month_title|month_name|widget_root| Calendar Widget |sunrise|resize|Page [0-9]' | head -50 && tail -10 .work/r4-build.log && cat .work/resize.py" in /home/zyin/dev/calendar_widget
+ succeeded in 2570ms:
+com.android.launcher3:id/workspace   [0,0][1080,2520]
+  Calendar Widget [39,180][835,1744]
+info.zhuoyin.calendarwidget:id/sunrise_icon  Sunrise [383,253][426,296]
+info.zhuoyin.calendarwidget:id/sunrise_time 10:17 AM  [436,255][582,295]
+> Task :app:mergeProjectDexDebug
+> Task :app:packageDebug
+> Task :app:createDebugApkListingFileRedirect UP-TO-DATE
+> Task :app:assembleDebug
+> Task :app:lintAnalyzeDebugAndroidTest
+> Task :app:compileDebugUnitTestKotlin
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:processDebugUnitTestJavaRes UP-TO-DATE
+> Task :app:lintAnalyzeDebugUnitTest
+> Task :app:lintAnalyzeDebug
+exec(open('.work/ui.py').read().split("if args and args[0]")[0])
+def find(key):
+    return next(n for n in dump().iter('node') if n.get('resource-id','').endswith('/'+key))
+def center(n):
+    a,b,c,d=coords(n);return (a+c)//2,(b+d)//2
+x,y=center(find('background'))
+adb('shell','input','swipe',x,y,x,y,800);time.sleep(.5)
+for handle,axis in [('right',0),('bottom',1)]:
+    frame=coords(find('widget_resize_frame'));x,y=center(find('widget_resize_'+handle+'_handle'))
+    delta=(frame[axis+2]-frame[axis])//2
+    if args and args[0]=='grow':
+        delta=-(frame[axis+2]-frame[axis]+30)
+    adb('shell','input','swipe',x,y,x-(delta if axis==0 else 0),y-(delta if axis==1 else 0),500)
+    time.sleep(.7)
+adb('shell','input','keyevent','4')
+
+exec
+/usr/bin/bash -lc 'source .work/env && adb install -r app/build/outputs/apk/debug/app-debug.apk && sleep 0.8 && python .work/ui.py 5554 | head -28 && adb shell run-as info.zhuoyin.calendarwidget cat shared_prefs/widget.xml && cat .work/v3-widen.py && cat app/src/main/res/xml/month_widget.xml' in /home/zyin/dev/calendar_widget
+ succeeded in 2695ms:
+Performing Streamed Install
+Success
+android:id/content   [0,0][1080,2520]
+com.android.launcher3:id/launcher   [0,0][1080,2520]
+com.android.launcher3:id/drag_layer   [0,0][1080,2520]
+com.android.launcher3:id/scrim_view   [0,0][1080,2520]
+com.android.launcher3:id/workspace   [0,0][1080,2520]
+  Calendar Widget [39,180][835,1744]
+android:id/background   [39,180][835,1744]
+info.zhuoyin.calendarwidget:id/month_label DECEMBER  [82,217][362,333]
+info.zhuoyin.calendarwidget:id/sun_box   [383,217][792,333]
+info.zhuoyin.calendarwidget:id/sun_row   [383,217][792,333]
+info.zhuoyin.calendarwidget:id/sunrise_icon  Sunrise [383,253][426,296]
+info.zhuoyin.calendarwidget:id/sunrise_time 10:17 AM  [436,255][582,295]
+info.zhuoyin.calendarwidget:id/sunset_icon  Sunset [613,253][656,296]
+info.zhuoyin.calendarwidget:id/sunset_time 7:50 PM  [666,255][792,295]
+info.zhuoyin.calendarwidget:id/wd0 SUN  [71,333][175,391]
+info.zhuoyin.calendarwidget:id/wd1 MON  [175,333][279,391]
+info.zhuoyin.calendarwidget:id/wd2 TUE  [279,333][383,391]
+info.zhuoyin.calendarwidget:id/wd3 WED  [383,333][488,391]
+info.zhuoyin.calendarwidget:id/wd4 THU  [488,333][593,391]
+info.zhuoyin.calendarwidget:id/wd5 FRI  [593,333][698,391]
+info.zhuoyin.calendarwidget:id/wd6 SAT  [698,333][803,391]
+info.zhuoyin.calendarwidget:id/row0   [71,396][803,660]
+info.zhuoyin.calendarwidget:id/cell_root   [76,399][170,657]
+info.zhuoyin.calendarwidget:id/cell_num 29  [93,482][153,544]
+info.zhuoyin.calendarwidget:id/cell_lunar 廿一  [97,544][149,574]
+info.zhuoyin.calendarwidget:id/cell_root   [180,399][274,657]
+info.zhuoyin.calendarwidget:id/cell_num 30  [197,482][257,544]
+info.zhuoyin.calendarwidget:id/cell_lunar 廿二  [201,544][253,574]
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="defaultWeek">SUNDAY</string>
+    <long name="fixElapsed" value="308775729653" />
+    <int name="fixBoot" value="6" />
+    <long name="latitude" value="4630718970028156927" />
+    <boolean name="hideLunar.6" value="false" />
+    <boolean name="hideSun.6" value="false" />
+    <boolean name="hideLunar.3" value="false" />
+    <boolean name="defaultHideSun" value="false" />
+    <string name="week.6">SUNDAY</string>
+    <string name="week.3">SUNDAY</string>
+    <boolean name="hideSun.3" value="false" />
+    <boolean name="defaultHideLunar" value="false" />
+    <string name="widgetLanguage">en</string>
+    <boolean name="calendarDenied" value="true" />
+    <long name="longitude" value="-4585005706844083033" />
+</map>
+exec(open('.work/ui.py').read().split("if args and args[0]")[0])
+def find(key):
+    return next(n for n in dump().iter('node') if n.get('resource-id','').endswith('/'+key))
+def center(n):
+    a,b,c,d=coords(n);return (a+c)//2,(b+d)//2
+x,y=center(find('background'))
+adb('shell','input','swipe',x,y,x,y,800);time.sleep(.5)
+for handle,axis in [('right',0)]:
+    frame=coords(find('widget_resize_frame'));x,y=center(find('widget_resize_'+handle+'_handle'))
+    delta=(frame[axis+2]-frame[axis])//2
+    if args and args[0]=='grow':
+        delta=-(frame[axis+2]-frame[axis]+30)
+    adb('shell','input','swipe',x,y,x-(delta if axis==0 else 0),y-(delta if axis==1 else 0),500)
+    time.sleep(.7)
+adb('shell','input','keyevent','4')
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedAttribute"
+    android:initialLayout="@layout/widget_medium"
+    android:previewImage="@drawable/widget_preview"
+    android:minWidth="250dp" android:minHeight="250dp"
+    android:minResizeWidth="110dp" android:minResizeHeight="110dp"
+    android:targetCellWidth="4" android:targetCellHeight="4"
+    android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen"
+    android:widgetFeatures="reconfigurable"
+    android:configure="info.zhuoyin.calendarwidget.SettingsActivity"
+    android:description="@string/widget_description"
+    android:updatePeriodMillis="1800000" />
+
+ succeeded in 22256ms:
+exec
+/usr/bin/bash -lc "source .work/env && adb shell input swipe 420 700 420 700 800 && python .work/ui.py 5554 | rg 'resize|Widget|Reconfigure' && tail -10 .work/r4-build.log" in /home/zyin/dev/calendar_widget
+ succeeded in 3562ms:
+com.android.launcher3:id/widget_resize_top_handle   [412,151][462,201]
+com.android.launcher3:id/widget_resize_left_handle   [10,937][60,987]
+com.android.launcher3:id/widget_resize_frame   [36,177][838,1747]
+com.android.launcher3:id/widget_resize_right_handle   [814,937][864,987]
+com.android.launcher3:id/widget_resize_bottom_handle   [412,1723][462,1773]
+  Calendar Widget [39,180][835,1744]
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:processDebugUnitTestJavaRes UP-TO-DATE
+> Task :app:lintAnalyzeDebugUnitTest
+> Task :app:lintAnalyzeDebug
+> Task :app:testDebugUnitTest
+> Task :app:lintReportDebug
+> Task :app:lintDebug
+
+BUILD SUCCESSFUL in 22s
+51 actionable tasks: 16 executed, 35 up-to-date
+
+exec
+/usr/bin/bash -lc "source .work/env && adb shell input swipe 438 1747 438 947 500 && adb shell input keyevent 4 && adb shell input swipe 960 1300 120 1300 350 && sleep .4 && python .work/ui.py 5554 | rg 'Calendar Widget|month_label|workspace|Home'" in /home/zyin/dev/calendar_widget
+ succeeded in 3112ms:
+com.android.launcher3:id/workspace   [0,0][1080,2520]
+  Calendar Widget [39,180][421,946]
+info.zhuoyin.calendarwidget:id/month_label DECEMBER  [57,193][293,235]
+  Home [0,136][1080,2394]
+
+exec
+/usr/bin/bash -lc "source .work/env && adb shell 'input motionevent DOWN 240 550; sleep .75; input motionevent MOVE 170 620; input motionevent MOVE 105 760; input motionevent MOVE 20 950; input motionevent MOVE 3 1150; sleep 1.2; input motionevent MOVE 145 1260; input motionevent MOVE 235 1350; sleep .45; input motionevent UP 235 1350' && sleep .5 && python .work/ui.py 5554 | rg 'Calendar Widget|month_label|resize|workspace'" in /home/zyin/dev/calendar_widget
+ succeeded in 5372ms:
+com.android.launcher3:id/workspace   [0,0][1080,2520]
+  Calendar Widget [39,180][835,946]
+info.zhuoyin.calendarwidget:id/month_label DECEMBER  [82,217][362,333]
+  Calendar Widget [39,978][421,1744]
+info.zhuoyin.calendarwidget:id/month_label DECEMBER  [57,991][293,1033]
+com.android.launcher3:id/widget_resize_top_handle   [205,949][255,999]
+com.android.launcher3:id/widget_resize_left_handle   [10,1336][60,1386]
+com.android.launcher3:id/widget_resize_frame   [36,975][424,1747]
+com.android.launcher3:id/widget_resize_right_handle   [400,1336][450,1386]
+com.android.launcher3:id/widget_resize_bottom_handle   [205,1723][255,1773]
+
+codex
+The build, JVM tests, and lint passed. I placed a 4×2 widget and a 2×2 widget on the same Launcher3 page. I’ll tap the upper widget’s sun times to open its settings and record which widget IDs redraw.
+exec
+/usr/bin/bash -lc "source .work/env && adb shell input keyevent 4 && python .work/ui.py 5554 tap sun_box && sleep .4 && python .work/ui.py 5554 | rg 'scope|language_choice|week_choice|hide_sun|hide_lunar' && adb shell dumpsys appwidget | sed -n '/"'^Widgets:/,/''^Hosts:/p'"' | head -60 && adb shell dumpsys activity activities | rg 'mResumed|topResumed|SettingsActivity' | head -15" in /home/zyin/dev/calendar_widget
+ exited 1 in 4402ms:
+exec
+/usr/bin/bash -lc "source .work/env && python .work/ui.py 5554 | head -32 && adb shell dumpsys activity activities | rg 'mResumed|topResumed|SettingsActivity' | head -15 && rg -n 'PendingIntent|sun_box|sun_row' app/src/main/java/info/zhuoyin/calendarwidget" in /home/zyin/dev/calendar_widget
+ succeeded in 1858ms:
+android:id/content   [0,0][1080,2520]
+com.android.launcher3:id/launcher   [0,0][1080,2520]
+com.android.launcher3:id/drag_layer   [0,0][1080,2520]
+com.android.launcher3:id/scrim_view   [0,0][1080,2520]
+com.android.launcher3:id/workspace   [0,0][1080,2520]
+  Calendar Widget [39,180][835,946]
+android:id/background   [39,180][835,946]
+info.zhuoyin.calendarwidget:id/month_label DECEMBER  [82,217][362,333]
+info.zhuoyin.calendarwidget:id/sun_box   [383,217][792,333]
+info.zhuoyin.calendarwidget:id/sun_row   [383,217][792,333]
+info.zhuoyin.calendarwidget:id/sunrise_icon  Sunrise [383,253][426,296]
+info.zhuoyin.calendarwidget:id/sunrise_time 10:17 AM  [436,255][582,295]
+info.zhuoyin.calendarwidget:id/sunset_icon  Sunset [613,253][656,296]
+info.zhuoyin.calendarwidget:id/sunset_time 7:50 PM  [666,255][792,295]
+info.zhuoyin.calendarwidget:id/wd0 SUN  [71,333][175,391]
+info.zhuoyin.calendarwidget:id/wd1 MON  [175,333][279,391]
+info.zhuoyin.calendarwidget:id/wd2 TUE  [279,333][383,391]
+info.zhuoyin.calendarwidget:id/wd3 WED  [383,333][488,391]
+info.zhuoyin.calendarwidget:id/wd4 THU  [488,333][593,391]
+info.zhuoyin.calendarwidget:id/wd5 FRI  [593,333][698,391]
+info.zhuoyin.calendarwidget:id/wd6 SAT  [698,333][803,391]
+info.zhuoyin.calendarwidget:id/row0   [71,396][803,500]
+info.zhuoyin.calendarwidget:id/cell_root   [76,399][170,497]
+info.zhuoyin.calendarwidget:id/cell_num 29  [96,405][150,461]
+info.zhuoyin.calendarwidget:id/cell_lunar 廿一  [97,461][149,491]
+info.zhuoyin.calendarwidget:id/cell_root   [180,399][274,497]
+info.zhuoyin.calendarwidget:id/cell_num 30  [200,405][254,461]
+info.zhuoyin.calendarwidget:id/cell_lunar 廿二  [201,461][253,491]
+info.zhuoyin.calendarwidget:id/cell_root   [284,399][378,497]
+info.zhuoyin.calendarwidget:id/cell_num 1  [317,405][344,461]
+info.zhuoyin.calendarwidget:id/cell_lunar 廿三  [305,461][357,491]
+info.zhuoyin.calendarwidget:id/cell_root   [388,399][483,497]
+      topResumedActivity=ActivityRecord{7322c33 u0 com.android.launcher3/.uioverrides.QuickstepLauncher t50}
+app/src/main/java/info/zhuoyin/calendarwidget/MonthWidget.kt:4:import android.app.PendingIntent
+app/src/main/java/info/zhuoyin/calendarwidget/MonthWidget.kt:94:        private fun alarmIntent(context: Context) = PendingIntent.getBroadcast(context, 0,
+app/src/main/java/info/zhuoyin/calendarwidget/MonthWidget.kt:95:            Intent(context, MonthWidget::class.java).setAction(MIDNIGHT), PendingIntent.FLAG_IMMUTABLE)
+app/src/main/java/info/zhuoyin/calendarwidget/WidgetViews.kt:3:import android.app.PendingIntent
+app/src/main/java/info/zhuoyin/calendarwidget/WidgetViews.kt:52:    private val calendarTap = PendingIntent.getActivity(context, 0,
+app/src/main/java/info/zhuoyin/calendarwidget/WidgetViews.kt:53:        Intent(context, OpenCalendarActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+app/src/main/java/info/zhuoyin/calendarwidget/WidgetViews.kt:54:    private val settingsTap = PendingIntent.getActivity(context, id,
+app/src/main/java/info/zhuoyin/calendarwidget/WidgetViews.kt:56:        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+app/src/main/java/info/zhuoyin/calendarwidget/WidgetViews.kt:104:        view.setOnClickPendingIntent(android.R.id.background, calendarTap)
+app/src/main/java/info/zhuoyin/calendarwidget/WidgetViews.kt:105:        view.setOnClickPendingIntent(R.id.sun_box, if (location == null) settingsTap else calendarTap)
+app/src/main/java/info/zhuoyin/calendarwidget/MonthHeader.kt:150:    view.setViewVisibility(R.id.sun_box, if (hideSun) View.GONE else View.VISIBLE)
+app/src/main/java/info/zhuoyin/calendarwidget/MonthHeader.kt:151:    view.setViewVisibility(R.id.sun_row, if (row != null) View.VISIBLE else View.GONE)
+app/src/main/java/info/zhuoyin/calendarwidget/WidgetLocation.kt:5:import android.app.PendingIntent
+app/src/main/java/info/zhuoyin/calendarwidget/WidgetLocation.kt:88:    private fun pending(context: Context): PendingIntent {
+app/src/main/java/info/zhuoyin/calendarwidget/WidgetLocation.kt:90:        val flags = if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
+app/src/main/java/info/zhuoyin/calendarwidget/WidgetLocation.kt:91:        return PendingIntent.getBroadcast(context, 0,
+app/src/main/java/info/zhuoyin/calendarwidget/AgendaViews.kt:3:import android.app.PendingIntent
+app/src/main/java/info/zhuoyin/calendarwidget/AgendaViews.kt:47:        setOnClickPendingIntent(R.id.agenda_pane, pending(tap))
+app/src/main/java/info/zhuoyin/calendarwidget/AgendaViews.kt:146:            setOnClickPendingIntent(R.id.event_row, pending(intent))
+app/src/main/java/info/zhuoyin/calendarwidget/AgendaViews.kt:150:    private fun pending(intent: Intent) = PendingIntent.getActivity(context, 0, intent,
+app/src/main/java/info/zhuoyin/calendarwidget/AgendaViews.kt:151:        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+
+exec
+/usr/bin/bash -lc "source .work/env && adb shell input swipe 420 550 420 550 800 && python .work/ui.py 5554 | rg -i 'setting|edit|config|widget_resize|setup|reconfig|button|padding' && adb shell dumpsys appwidget | sed -n '/"'^Widgets:/,/''^Hosts:/p'"' | head -50" in /home/zyin/dev/calendar_widget
+ succeeded in 3558ms:
+com.android.launcher3:id/widget_resize_top_handle   [412,151][462,201]
+com.android.launcher3:id/widget_resize_left_handle   [10,538][60,588]
+com.android.launcher3:id/widget_resize_frame   [36,177][838,949]
+com.android.launcher3:id/widget_resize_right_handle   [814,538][864,588]
+com.android.launcher3:id/widget_reconfigure_button  Change widget settings [687,798][814,925]
+com.android.launcher3:id/widget_resize_bottom_handle   [412,925][462,975]
+Widgets:
+  [0] id=28
+    host=HostId{user:0, app:10120, hostId:1024, pkg:com.android.launcher3}
+    provider=ProviderId{user:0, app:10148, cmp:ComponentInfo{info.zhuoyin.calendarwidget/info.zhuoyin.calendarwidget.MonthWidget}}
+    host.callbacks=com.android.internal.appwidget.IAppWidgetHost$Stub$Proxy@8997eae
+    views=android.widget.RemoteViews@79b7eb8
+  [1] id=6
+    host=HostId{user:0, app:10120, hostId:1024, pkg:com.android.launcher3}
+    provider=ProviderId{user:0, app:10148, cmp:ComponentInfo{info.zhuoyin.calendarwidget/info.zhuoyin.calendarwidget.MonthWidget}}
+    host.callbacks=com.android.internal.appwidget.IAppWidgetHost$Stub$Proxy@8997eae
+    views=android.widget.RemoteViews@8213491
+  [2] id=2
+    host=HostId{user:0, app:10120, hostId:1026, pkg:com.android.launcher3}
+    provider=ProviderId{user:0, app:10104, cmp:ComponentInfo{com.android.quicksearchbox/com.android.quicksearchbox.SearchWidgetProvider}}
+    host.callbacks=com.android.internal.appwidget.IAppWidgetHost$Stub$Proxy@f8880e5
+    views=android.widget.RemoteViews@a82d7ba
+  [3] id=3
+    host=HostId{user:0, app:10120, hostId:1024, pkg:com.android.launcher3}
+    provider=ProviderId{user:0, app:10148, cmp:ComponentInfo{info.zhuoyin.calendarwidget/info.zhuoyin.calendarwidget.MonthWidget}}
+    host.callbacks=com.android.internal.appwidget.IAppWidgetHost$Stub$Proxy@8997eae
+    views=android.widget.RemoteViews@d4dbff6
+  [4] id=26
+    host=HostId{user:0, app:10149, hostId:980, pkg:widget.measure}
+    provider=ProviderId{user:0, app:10148, cmp:ComponentInfo{info.zhuoyin.calendarwidget/info.zhuoyin.calendarwidget.MonthWidget}}
+    host.callbacks=null
+    views=android.widget.RemoteViews@8dbdff7
+ 
+Hosts:
+
+codex
+On this emulator, tapping the sun times opens the calendar because the widget already has a location. I’ll use Launcher3’s “Change widget settings” button on the upper widget to test the single-widget settings screen.
+exec
+/usr/bin/bash -lc "source .work/env && python .work/ui.py 5554 tap widget_reconfigure_button && sleep .5 && python .work/ui.py 5554 | rg 'scope|language_choice|week_choice|hide_sun|hide_lunar' && adb shell dumpsys activity top | rg 'appWidgetId|APPWIDGET_CONFIGURE' | tail -8 && cat app/src/main/res/values{,-zh}/*xml | rg 'settings_scope_this|sunday|monday'" in /home/zyin/dev/calendar_widget
+ succeeded in 4332ms:
+info.zhuoyin.calendarwidget:id/scope These settings apply to this widget.  [53,289][1027,340]
+info.zhuoyin.calendarwidget:id/language_choice English  [780,404][996,530]
+info.zhuoyin.calendarwidget:id/week_choice Sunday  [778,670][996,796]
+info.zhuoyin.calendarwidget:id/hide_sun  Sunrise and sunset [859,860][996,986]
+info.zhuoyin.calendarwidget:id/hide_lunar  Hide lunar dates [859,1533][996,1659]
+info.zhuoyin.calendarwidget:id/hide_lunar_hint Show only Gregorian dates, with larger numbers.  [84,1659][996,1710]
+12/5/26 8:16 AM WorkspaceItemProcessor processWidget: id=7, appWidgetId=6, inflationResult=InflationResult(type=2, reason=null, restoreErrorType=app_not_installed, isUpdate=false, widgetInfo=AppWidgetProviderInfo(UserHandle{0}/ComponentInfo{info.zhuoyin.calendarwidget/info.zhuoyin.calendarwidget.MonthWidget}))
+12/5/26 8:16 AM WorkspaceItemProcessor processWidget: id=8, appWidgetId=28, inflationResult=InflationResult(type=2, reason=null, restoreErrorType=app_not_installed, isUpdate=false, widgetInfo=AppWidgetProviderInfo(UserHandle{0}/ComponentInfo{info.zhuoyin.calendarwidget/info.zhuoyin.calendarwidget.MonthWidget}))
+} targetComponent=ComponentInfo{info.zhuoyin.calendarwidget/info.zhuoyin.calendarwidget.MonthWidget} screen=1 cell(0,0) span(4,2) minSpan(2,2) rank=0 user=UserHandle{0} title=null providerName=ComponentInfo{info.zhuoyin.calendarwidget/info.zhuoyin.calendarwidget.MonthWidget} appWidgetId=3)
+} targetComponent=ComponentInfo{info.zhuoyin.calendarwidget/info.zhuoyin.calendarwidget.MonthWidget} screen=1 cell(0,2) span(2,2) minSpan(2,2) rank=0 user=UserHandle{0} title=null providerName=ComponentInfo{info.zhuoyin.calendarwidget/info.zhuoyin.calendarwidget.MonthWidget} appWidgetId=6)
+} targetComponent=ComponentInfo{info.zhuoyin.calendarwidget/info.zhuoyin.calendarwidget.MonthWidget} screen=3 cell(0,0) span(4,4) minSpan(2,2) rank=0 user=UserHandle{0} title=null providerName=ComponentInfo{info.zhuoyin.calendarwidget/info.zhuoyin.calendarwidget.MonthWidget} appWidgetId=28)
+} targetComponent=ComponentInfo{info.zhuoyin.calendarwidget/info.zhuoyin.calendarwidget.MonthWidget} screen=1 cell(0,0) span(4,2) minSpan(2,2) rank=0 user=UserHandle{0} title=null providerName=ComponentInfo{info.zhuoyin.calendarwidget/info.zhuoyin.calendarwidget.MonthWidget} appWidgetId=3)
+} targetComponent=ComponentInfo{info.zhuoyin.calendarwidget/info.zhuoyin.calendarwidget.MonthWidget} screen=1 cell(0,2) span(2,2) minSpan(2,2) rank=0 user=UserHandle{0} title=null providerName=ComponentInfo{info.zhuoyin.calendarwidget/info.zhuoyin.calendarwidget.MonthWidget} appWidgetId=6)
+} targetComponent=ComponentInfo{info.zhuoyin.calendarwidget/info.zhuoyin.calendarwidget.MonthWidget} screen=3 cell(0,0) span(4,4) minSpan(2,2) rank=0 user=UserHandle{0} title=null providerName=ComponentInfo{info.zhuoyin.calendarwidget/info.zhuoyin.calendarwidget.MonthWidget} appWidgetId=28)
+    <string name="sunday">Sunday</string>
+    <string name="monday">Monday</string>
+    <string name="settings_scope_this">These settings apply to this widget.</string>
+    <string name="sunday">星期日</string>
+    <string name="monday">星期一</string>
+    <string name="settings_scope_this">以下设置仅适用于此小组件。</string>
+
+exec
+/usr/bin/bash -lc "rg -n 'settings_scope|language_hint|language_description' app/src/main/res/values{,-zh}/*.xml && rg -n 'settings_scope|These settings apply' app/src/test" in /home/zyin/dev/calendar_widget
+ exited 1 in 0ms:
+app/src/main/res/values/settings.xml:18:    <string name="language_hint">For all widgets and this screen. Your phone’s language stays the same.</string>
+app/src/main/res/values/settings.xml:26:    <string name="settings_scope_this">These settings apply to this widget.</string>
+app/src/main/res/values/settings.xml:27:    <string name="settings_scope_all">These settings apply to all your widgets and new widgets.</string>
+app/src/main/res/values-zh/strings.xml:37:    <string name="language_hint">用于所有小组件和本页面，不会更改手机的系统语言。</string>
+app/src/main/res/values-zh/strings.xml:45:    <string name="settings_scope_this">以下设置仅适用于此小组件。</string>
+app/src/main/res/values-zh/strings.xml:46:    <string name="settings_scope_all">以下设置适用于所有现有和新添加的小组件。</string>
+
+apply patch
+patch: completed
+/home/zyin/dev/calendar_widget/README.md
+/home/zyin/dev/calendar_widget/app/src/main/res/values-zh/strings.xml
+/home/zyin/dev/calendar_widget/app/src/main/res/values/settings.xml
+diff --git a/README.md b/README.md
+index 08b3f20701aa64fc1b565984d17cfa9a54184779..7a270b6fcf49e989f619d60af66f144790ed3b7c
+--- a/README.md
++++ b/README.md
+@@ -66,15 +66,16 @@
+ 8. For a 2×2 month, shrink the width to two columns. For a 2×4 placement, keep four columns.
+ 9. Tap outside the widget to finish.
+ 
+-Select English or 中文 to change the settings screen immediately. All widgets use the same language the next time they refresh. Until you choose a different language, the app follows the system language. It uses 中文 for Chinese and English for other languages.
++Select English or 中文 to change the settings screen and all placed widgets immediately. Until you choose a different language, the app follows the system language. It uses 中文 for Chinese and English for other languages.
+ 
+ English shows full month names such as DECEMBER and three-letter headings such as MON. Chinese shows 十二月 and weekday headings such as 一. The first column follows the selected week start. The agenda and app permission explanations use the selected language. Lunar dates use Chinese characters in both languages.
+ 
+-The Sunrise and sunset switch next to Location starts on. Turn it off to give the month name the full header width. Hide lunar dates removes the lunar labels and enlarges the Gregorian numbers. During widget setup or reconfiguration, these switches and the week start apply to that widget. Each change saves immediately. From the app drawer, a change updates all placed widgets and sets the default for new widgets. From one widget, only that widget refreshes immediately.
++The Sunrise and sunset switch next to Location starts on. Turn it off to give the month name the full header width. Hide lunar dates removes the lunar labels and enlarges the Gregorian numbers. During widget setup or reconfiguration, these switches and the week start update only that widget. Each change saves immediately. From the app drawer, changing any of these three options updates all placed widgets and sets the default for new widgets.
+ 
+ | Feature | Emulator screenshots |
+ |---|---|
+ | Settings | [English](docs/screenshots/settings-r3-en-autosave.png) · [中文](docs/screenshots/settings-r3-zh-autosave.png) |
++| Language change from one widget | [Both widgets in Chinese](docs/screenshots/r4-language-before.png) · [Both widgets in English](docs/screenshots/r4-language-after.png) |
+ | Language at 2×2 | [DECEMBER](docs/screenshots/lunar-after-cover-2x2-en.png) · [十二月, Monday first](docs/screenshots/widget-cover-2x2-zh.png) |
+ | Hide options at 110 dp | [Sun times hidden](docs/screenshots/widget-cover-110dp-zh-hidden-sun.png) · [Lunar dates hidden in a six-row month](docs/screenshots/widget-inner-110dp-en-hidden-lunar-six-rows.png) |
+ | Calendar permission | [English](docs/screenshots/agenda-cover-236x112-denied-en.png) · [中文](docs/screenshots/agenda-cover-236x112-denied-zh.png) · [Short button at minimum width](docs/screenshots/agenda-cover-205x96-denied-en.png) |
+diff --git a/app/src/main/java/info/zhuoyin/calendarwidget/SettingsActivity.kt b/app/src/main/java/info/zhuoyin/calendarwidget/SettingsActivity.kt
+index 3505ebaf762e42694d189185646ff40e17a37adb..8791896dcc49918835bd5b4f95b361919416907c
+--- a/app/src/main/java/info/zhuoyin/calendarwidget/SettingsActivity.kt
++++ b/app/src/main/java/info/zhuoyin/calendarwidget/SettingsActivity.kt
+@@ -96,7 +96,7 @@
+         findViewById<TextView>(R.id.scope).setText(if (single) R.string.settings_scope_this else R.string.settings_scope_all)
+         dropdown(R.id.language_choice, listOf(R.string.language_en, R.string.language_zh), language.ordinal) {
+             language = WidgetLanguage.entries[it]
+-            applySetting { putString("widgetLanguage", language.locale.language) }
++            applySetting(SettingKind.LANGUAGE) { putString("widgetLanguage", language.locale.language) }
+             renderSettings()
+         }
+         dropdown(R.id.week_choice, listOf(R.string.sunday, R.string.monday, R.string.saturday), options.week.ordinal) {
+@@ -166,7 +166,7 @@
+     }
+ 
+     private fun applyOption(defaultKey: String, widgetKey: String, write: SharedPreferences.Editor.(String) -> Unit) {
+-        applySetting { ids ->
++        applySetting(SettingKind.WIDGET_OPTION) { ids ->
+             if (single) {
+                 write("$widgetKey.$id")
+             } else {
+@@ -177,15 +177,15 @@
+         }
+     }
+ 
+-    private fun applySetting(write: SharedPreferences.Editor.(IntArray) -> Unit) {
+-        val ids = if (single) intArrayOf(id) else MonthWidget.ids(this)
++    private fun applySetting(kind: SettingKind, write: SharedPreferences.Editor.(IntArray) -> Unit) {
++        val ids = if (kind.refreshesAllWidgets(single)) MonthWidget.ids(this) else intArrayOf(id)
+         val editor = MonthWidget.preferences(this).edit()
+         editor.write(ids)
+         editor.apply()
+         if (ids.isNotEmpty()) {
+             MonthWidget.update(this, ids)
+             MonthWidget.schedule(this)
+-            widgetRendered = true
++            if (id in ids) widgetRendered = true
+         }
+     }
+ 
+diff --git a/app/src/main/java/info/zhuoyin/calendarwidget/WidgetPreferences.kt b/app/src/main/java/info/zhuoyin/calendarwidget/WidgetPreferences.kt
+index 8bab9c82188a15e423accafa6b211718863a9bd8..fa25a8cb3897ccc4c0f2212e48573c2edf54fc95
+--- a/app/src/main/java/info/zhuoyin/calendarwidget/WidgetPreferences.kt
++++ b/app/src/main/java/info/zhuoyin/calendarwidget/WidgetPreferences.kt
+@@ -5,6 +5,12 @@
+ import info.zhuoyin.calendarwidget.core.WeekStart
+ import info.zhuoyin.calendarwidget.core.WidgetLanguage
+ 
++internal enum class SettingKind {
++    LANGUAGE, WIDGET_OPTION;
++
++    fun refreshesAllWidgets(singleWidget: Boolean) = this == LANGUAGE || !singleWidget
++}
++
+ internal fun Context.widgetLanguage(): WidgetLanguage {
+     val code = MonthWidget.preferences(this).getString("widgetLanguage", resources.configuration.locales[0].language)
+     return if (code == "zh") WidgetLanguage.ZH else WidgetLanguage.EN
+diff --git a/app/src/main/res/values-zh/strings.xml b/app/src/main/res/values-zh/strings.xml
+index 3f48e37b739caa865ffdf3d35aab1a2d8e651c53..82927d602bdaefad7cb2620ef50ca3e1bc9f42db
+--- a/app/src/main/res/values-zh/strings.xml
++++ b/app/src/main/res/values-zh/strings.xml
+@@ -42,6 +42,6 @@
+     <string name="agenda_allow_short">允许</string>
+     <string name="agenda_permission_first_line">查看今日</string>
+     <string name="agenda_date_format">%1$s %2$d日</string>
+-    <string name="settings_scope_this">以下设置仅适用于此小组件。</string>
++    <string name="settings_scope_this">每周起始日、日出日落和农历日期设置仅适用于此小组件。</string>
+     <string name="settings_scope_all">以下设置适用于所有现有和新添加的小组件。</string>
+ </resources>
+diff --git a/app/src/main/res/values/settings.xml b/app/src/main/res/values/settings.xml
+index 5e4e6039311b83944e9ec877d493fa27a9343260..069bc2d951eea261dfce43ed6936a582a0eb75b0
+--- a/app/src/main/res/values/settings.xml
++++ b/app/src/main/res/values/settings.xml
+@@ -23,6 +23,6 @@
+     <string name="agenda_allow_short">Allow</string>
+     <string name="agenda_permission_first_line">See today\'s</string>
+     <string name="agenda_date_format">%1$s %2$d</string>
+-    <string name="settings_scope_this">These settings apply to this widget.</string>
++    <string name="settings_scope_this">Week start, sun times, and lunar date settings apply to this widget.</string>
+     <string name="settings_scope_all">These settings apply to all your widgets and new widgets.</string>
+ </resources>
+diff --git a/app/src/test/java/info/zhuoyin/calendarwidget/SettingKindTest.kt b/app/src/test/java/info/zhuoyin/calendarwidget/SettingKindTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..63c90fc7c9e6ac5e763c93610298028ee5b0610e
+--- /dev/null
++++ b/app/src/test/java/info/zhuoyin/calendarwidget/SettingKindTest.kt
+@@ -0,0 +1,14 @@
++package info.zhuoyin.calendarwidget
++
++import org.junit.Assert.assertFalse
++import org.junit.Assert.assertTrue
++import org.junit.Test
++
++class SettingKindTest {
++    @Test fun refreshScopeDependsOnTheSettingAndWhereSettingsOpened() {
++        assertTrue(SettingKind.LANGUAGE.refreshesAllWidgets(singleWidget = true))
++        assertTrue(SettingKind.LANGUAGE.refreshesAllWidgets(singleWidget = false))
++        assertFalse(SettingKind.WIDGET_OPTION.refreshesAllWidgets(singleWidget = true))
++        assertTrue(SettingKind.WIDGET_OPTION.refreshesAllWidgets(singleWidget = false))
++    }
++}
+diff --git a/app/src/test/java/info/zhuoyin/calendarwidget/SettingsActivityTest.kt b/app/src/test/java/info/zhuoyin/calendarwidget/SettingsActivityTest.kt
+index 1adc3810b56d02d3bc2fce8d967f6bca1e7e5a2d..2e6ab20f17f21dc184f54a4551a42ed32c5fe355
+--- a/app/src/test/java/info/zhuoyin/calendarwidget/SettingsActivityTest.kt
++++ b/app/src/test/java/info/zhuoyin/calendarwidget/SettingsActivityTest.kt
+@@ -179,5 +179,10 @@
+         assertTrue(WidgetOptions.read(activity, 11).hideSun)
+         assertFalse(WidgetOptions.read(activity, 12).hideSun)
+         assertFalse(prefs.contains("defaultHideSun"))
++
++        select(single, R.id.language_choice, 1)
++        assertEquals(setOf(11, 12), setOf(updates.poll(5, TimeUnit.SECONDS), updates.poll(5, TimeUnit.SECONDS)))
++        assertEquals("zh", prefs.getString("widgetLanguage", null))
++        assertTrue(WidgetOptions.read(activity, 12).hideLunar)
+     }
+ }
+
+exec
+/usr/bin/bash -lc 'source .work/env && ./gradlew testDebugUnitTest assembleDebug lintDebug > .work/r4-build.log 2>&1 && adb install -r app/build/outputs/apk/debug/app-debug.apk' in /home/zyin/dev/calendar_widget
+ succeeded in 11096ms:
+Performing Streamed Install
+Success
+
+exec
+/usr/bin/bash -lc "cat > .work/r4-verify.py <<'PY'
+from pathlib import Path
+import sys
+sys.argv.append('cover')
+exec(Path('.work/verify-autosave.py').read_text().split('actual_hash =')[0])
+assert set(widgets()) == {3, 6, 26, 28}
+all_ids = set(widgets())
+
+def nodes(key):
+    return [n for n in tree().iter('node') if n.get('resource-id').endswith('/' + key)]
+
+def upper_settings():
+    assert len(nodes('month_label')) == 2
+    adb('shell', 'input', 'swipe', '420', '550', '420', '550', '800')
+    tap('widget_reconfigure_button')
+    scope = nodes('scope')[0].get('text')
+    assert 'this widget' in scope or '此小组件' in scope, scope
+    print('Opened settings from upper widget:', scope, flush=True)
+
+def capture_pair(name, label, first):
+    back()
+    if nodes('widget_resize_frame'):
+        back()
+    month = [n.get('text') for n in nodes('month_label')]
+    weekdays = [n.get('text') for n in nodes('wd0')]
+    assert month == [label, label] and weekdays == [first, first], (month, weekdays)
+    print(name, month, weekdays, flush=True)
+    Path('docs/screenshots/r4-language-' + name + '.png').write_bytes(adb('exec-out','screencap','-p'))
+
+upper_settings()
+action(['language_choice','中文'],all_ids)
+capture_pair('before','十二月','日')
+upper_settings()
+action(['language_choice','English'],all_ids)
+capture_pair('after','DECEMBER','SUN')
+upper_settings()
+for keys in (['week_choice','Monday'], ['hide_sun'], ['hide_lunar'], ['week_choice','Sunday'], ['hide_sun'], ['hide_lunar']):
+    action(keys,{3})
+action(['language_choice','English'],set())
+back()
+PY
+tail -5 .work/r4-build.log && source .work/env && python .work/ui.py 5554 | rg 'month_label|:id/scope|widget_resize_frame'" in /home/zyin/dev/calendar_widget
+ succeeded in 1828ms:
+> Task :app:lintReportDebug
+> Task :app:lintDebug
+
+BUILD SUCCESSFUL in 11s
+51 actionable tasks: 14 executed, 37 up-to-date
+info.zhuoyin.calendarwidget:id/month_label DECEMBER  [82,217][362,333]
+info.zhuoyin.calendarwidget:id/month_label DECEMBER  [57,991][293,1033]
+
+exec
+/usr/bin/bash -lc 'set -o pipefail && source .work/env && python .work/r4-verify.py | tee .work/r4-verify.log' in /home/zyin/dev/calendar_widget
+exec
+/usr/bin/bash -lc 'git status --short && git diff --check && git diff --stat && ls docs/screenshots/r4-* && cat .work/r4-verify.log' in /home/zyin/dev/calendar_widget
+ exited 2 in 0ms:
+ M README.md
+ M app/src/main/java/info/zhuoyin/calendarwidget/SettingsActivity.kt
+ M app/src/main/java/info/zhuoyin/calendarwidget/WidgetPreferences.kt
+ M app/src/main/res/values-zh/strings.xml
+ M app/src/main/res/values/settings.xml
+ M app/src/test/java/info/zhuoyin/calendarwidget/SettingsActivityTest.kt
+?? app/src/test/java/info/zhuoyin/calendarwidget/SettingKindTest.kt
+ README.md                                                      |  5 [32m+++[m[31m--[m
+ .../main/java/info/zhuoyin/calendarwidget/SettingsActivity.kt  | 10 [32m+++++[m[31m-----[m
+ .../main/java/info/zhuoyin/calendarwidget/WidgetPreferences.kt |  6 [32m++++++[m
+ app/src/main/res/values-zh/strings.xml                         |  2 [32m+[m[31m-[m
+ app/src/main/res/values/settings.xml                           |  2 [32m+[m[31m-[m
+ .../java/info/zhuoyin/calendarwidget/SettingsActivityTest.kt   |  5 [32m+++++[m
+ 6 files changed, 21 insertions(+), 9 deletions(-)
+ls: cannot access 'docs/screenshots/r4-*': No such file or directory
+
+exec
+/usr/bin/bash -lc "source .work/env && cat app/build/reports/lint-results-debug.txt && python - <<'PY'
+import xml.etree.ElementTree as E
+from pathlib import Path
+roots = [E.parse(f).getroot() for f in Path('app/build/test-results/testDebugUnitTest').glob('TEST-*.xml')]
+print({k:sum(int(r.get(k)) for r in roots) for k in ('tests','failures','errors','skipped')})
+PY
+stat -c %s app/build/outputs/apk/debug/app-debug.apk && sha256sum app/build/outputs/apk/debug/app-debug.apk && adb shell 'sha256sum \""'$(pm path info.zhuoyin.calendarwidget | cut -d: -f2)"'"' && adb shell getprop ro.build.version.release" in /home/zyin/dev/calendar_widget
+ succeeded in 0ms:
+No issues found.
+{'tests': 43, 'failures': 0, 'errors': 0, 'skipped': 0}
+1086995
+5ce7c0fd8d79ba6afc0e732dac521b74e677c36fd33d0f6458b571ef08d6d734  app/build/outputs/apk/debug/app-debug.apk
+5ce7c0fd8d79ba6afc0e732dac521b74e677c36fd33d0f6458b571ef08d6d734  /data/app/~~ySaigXX5017NFwFjHNhFtA==/info.zhuoyin.calendarwidget-hCWjmOMoB-WqyXOReDkViw==/base.apk
+15
+
+exec
+/usr/bin/bash -lc "python - <<'PY'
+from PIL import Image
+from pathlib import Path
+for p in Path('docs/screenshots').glob('r4-language*'):
+    im=Image.open(p)
+    print(p,im.size)
+    im.thumbnail((432,1008))
+    im.save(Path('.work')/p.name)
+PY" in /home/zyin/dev/calendar_widget
+ succeeded in 44ms:
+docs/screenshots/r4-language-before.png (1080, 2520)
+
+exec
+/usr/bin/bash -lc "python - <<'PY'
+from PIL import Image
+im=Image.open('docs/screenshots/r4-language-after.png')
+print(im.size)
+im.thumbnail((432,1008))
+im.save('.work/r4-language-after.png')
+PY" in /home/zyin/dev/calendar_widget
+ succeeded in 40ms:
+(1080, 2520)
+
+codex
+Changing Language from the upper widget refreshed all four calendar widget IDs while settings was still open. On return to the same launcher page, both visible widgets showed `DECEMBER` and English weekdays. The before screenshot shows `十二月` on both.
+exec
+/usr/bin/bash -lc 'cat .work/r4-verify.log && git diff --no-color -- app/src/main/java app/src/test/java && git status --short && ps -u "$USER" -o pid=,comm= | rg -i '"'gradle|qemu|adb|emulator|kotlin|java|netsim'" in /home/zyin/dev/calendar_widget
+ succeeded in 0ms:
+Opened settings from upper widget: Week start, sun times, and lunar date settings apply to this widget.
+['language_choice', '中文'] refreshed [3, 6, 26, 28]
+before ['十二月', '十二月'] ['日', '日']
+Opened settings from upper widget: 每周起始日、日出日落和农历日期设置仅适用于此小组件。
+['language_choice', 'English'] refreshed [3, 6, 26, 28]
+after ['DECEMBER', 'DECEMBER'] ['SUN', 'SUN']
+Opened settings from upper widget: Week start, sun times, and lunar date settings apply to this widget.
+['week_choice', 'Monday'] refreshed [3]
+diff --git a/app/src/main/java/info/zhuoyin/calendarwidget/SettingsActivity.kt b/app/src/main/java/info/zhuoyin/calendarwidget/SettingsActivity.kt
+index 3505eba..8791896 100644
+--- a/app/src/main/java/info/zhuoyin/calendarwidget/SettingsActivity.kt
++++ b/app/src/main/java/info/zhuoyin/calendarwidget/SettingsActivity.kt
+@@ -96,7 +96,7 @@ class SettingsActivity : Activity(), LocationListener {
+         findViewById<TextView>(R.id.scope).setText(if (single) R.string.settings_scope_this else R.string.settings_scope_all)
+         dropdown(R.id.language_choice, listOf(R.string.language_en, R.string.language_zh), language.ordinal) {
+             language = WidgetLanguage.entries[it]
+-            applySetting { putString("widgetLanguage", language.locale.language) }
++            applySetting(SettingKind.LANGUAGE) { putString("widgetLanguage", language.locale.language) }
+             renderSettings()
+         }
+         dropdown(R.id.week_choice, listOf(R.string.sunday, R.string.monday, R.string.saturday), options.week.ordinal) {
+@@ -166,7 +166,7 @@ class SettingsActivity : Activity(), LocationListener {
+     }
+ 
+     private fun applyOption(defaultKey: String, widgetKey: String, write: SharedPreferences.Editor.(String) -> Unit) {
+-        applySetting { ids ->
++        applySetting(SettingKind.WIDGET_OPTION) { ids ->
+             if (single) {
+                 write("$widgetKey.$id")
+             } else {
+@@ -177,15 +177,15 @@ class SettingsActivity : Activity(), LocationListener {
+         }
+     }
+ 
+-    private fun applySetting(write: SharedPreferences.Editor.(IntArray) -> Unit) {
+-        val ids = if (single) intArrayOf(id) else MonthWidget.ids(this)
++    private fun applySetting(kind: SettingKind, write: SharedPreferences.Editor.(IntArray) -> Unit) {
++        val ids = if (kind.refreshesAllWidgets(single)) MonthWidget.ids(this) else intArrayOf(id)
+         val editor = MonthWidget.preferences(this).edit()
+         editor.write(ids)
+         editor.apply()
+         if (ids.isNotEmpty()) {
+             MonthWidget.update(this, ids)
+             MonthWidget.schedule(this)
+-            widgetRendered = true
++            if (id in ids) widgetRendered = true
+         }
+     }
+ 
+diff --git a/app/src/main/java/info/zhuoyin/calendarwidget/WidgetPreferences.kt b/app/src/main/java/info/zhuoyin/calendarwidget/WidgetPreferences.kt
+index 8bab9c8..fa25a8c 100644
+--- a/app/src/main/java/info/zhuoyin/calendarwidget/WidgetPreferences.kt
++++ b/app/src/main/java/info/zhuoyin/calendarwidget/WidgetPreferences.kt
+@@ -5,6 +5,12 @@ import android.content.res.Configuration
+ import info.zhuoyin.calendarwidget.core.WeekStart
+ import info.zhuoyin.calendarwidget.core.WidgetLanguage
+ 
++internal enum class SettingKind {
++    LANGUAGE, WIDGET_OPTION;
++
++    fun refreshesAllWidgets(singleWidget: Boolean) = this == LANGUAGE || !singleWidget
++}
++
+ internal fun Context.widgetLanguage(): WidgetLanguage {
+     val code = MonthWidget.preferences(this).getString("widgetLanguage", resources.configuration.locales[0].language)
+     return if (code == "zh") WidgetLanguage.ZH else WidgetLanguage.EN
+diff --git a/app/src/test/java/info/zhuoyin/calendarwidget/SettingsActivityTest.kt b/app/src/test/java/info/zhuoyin/calendarwidget/SettingsActivityTest.kt
+index 1adc381..2e6ab20 100644
+--- a/app/src/test/java/info/zhuoyin/calendarwidget/SettingsActivityTest.kt
++++ b/app/src/test/java/info/zhuoyin/calendarwidget/SettingsActivityTest.kt
+@@ -179,5 +179,10 @@ class SettingsActivityTest {
+         assertTrue(WidgetOptions.read(activity, 11).hideSun)
+         assertFalse(WidgetOptions.read(activity, 12).hideSun)
+         assertFalse(prefs.contains("defaultHideSun"))
++
++        select(single, R.id.language_choice, 1)
++        assertEquals(setOf(11, 12), setOf(updates.poll(5, TimeUnit.SECONDS), updates.poll(5, TimeUnit.SECONDS)))
++        assertEquals("zh", prefs.getString("widgetLanguage", null))
++        assertTrue(WidgetOptions.read(activity, 12).hideLunar)
+     }
+ }
+ M README.md
+ M app/src/main/java/info/zhuoyin/calendarwidget/SettingsActivity.kt
+ M app/src/main/java/info/zhuoyin/calendarwidget/WidgetPreferences.kt
+ M app/src/main/res/values-zh/strings.xml
+ M app/src/main/res/values/settings.xml
+ M app/src/test/java/info/zhuoyin/calendarwidget/SettingsActivityTest.kt
+?? app/src/test/java/info/zhuoyin/calendarwidget/SettingKindTest.kt
+?? docs/screenshots/r4-language-after.png
+?? docs/screenshots/r4-language-before.png
+  75816 qemu-system-x86
+  75818 adb
+  75915 netsimd
+  76265 java
+  77845 adb
+
+exec
+/usr/bin/bash -lc 'source .work/env && ./gradlew --stop && cat .work/r4-verify.log | tail -8' in /home/zyin/dev/calendar_widget
+ succeeded in 112ms:
+Stopping Daemon(s)
+1 Daemon stopped
+['language_choice', '中文'] refreshed [3, 6, 26, 28]
+before ['十二月', '十二月'] ['日', '日']
+Opened settings from upper widget: 每周起始日、日出日落和农历日期设置仅适用于此小组件。
+['language_choice', 'English'] refreshed [3, 6, 26, 28]
+after ['DECEMBER', 'DECEMBER'] ['SUN', 'SUN']
+Opened settings from upper widget: Week start, sun times, and lunar date settings apply to this widget.
+['week_choice', 'Monday'] refreshed [3]
+['hide_sun'] refreshed [3]
+
+ succeeded in 68944ms:
+Opened settings from upper widget: Week start, sun times, and lunar date settings apply to this widget.
+['language_choice', '中文'] refreshed [3, 6, 26, 28]
+before ['十二月', '十二月'] ['日', '日']
+Opened settings from upper widget: 每周起始日、日出日落和农历日期设置仅适用于此小组件。
+['language_choice', 'English'] refreshed [3, 6, 26, 28]
+after ['DECEMBER', 'DECEMBER'] ['SUN', 'SUN']
+Opened settings from upper widget: Week start, sun times, and lunar date settings apply to this widget.
+['week_choice', 'Monday'] refreshed [3]
+['hide_sun'] refreshed [3]
+['hide_lunar'] refreshed [3]
+['week_choice', 'Sunday'] refreshed [3]
+['hide_sun'] refreshed [3]
+['hide_lunar'] refreshed [3]
+['language_choice', 'English'] refreshed []
+
+exec
+/usr/bin/bash -lc 'source .work/env && adb -s emulator-5554 emu kill' in /home/zyin/dev/calendar_widget
+ succeeded in 0ms:
+OK: killing emulator, bye bye
+OK
+
+ succeeded in 216358ms:
+* daemon not running; starting now at tcp:localhost:5042
+* daemon started successfully
+
+exec
+/usr/bin/bash -lc "source .work/env && adb kill-server && ps -e -o pid=,stat=,comm=,args= | awk '"'$3 ~ /''^(adb|qemu.*|emulator.*|netsimd|java)$/ {print $1,$2,$3,substr($0,1,140)}'"'" in /home/zyin/dev/calendar_widget
+ succeeded in 0ms:
+exec
+/usr/bin/bash -lc "cat >> docs/build_evidence.txt <<'EOF'
+
+R4-01 shared language refresh | December 5, 2026 | Base 3bae80b
+
+Android 15 launcher
+  On calendar_cover, Launcher3 showed widget 3 (4×2) above widget 6 (2×2) on the same page.
+  We opened “Change widget settings” from widget 3 and selected Chinese.
+  Both widgets showed 十二月 and 日 in the first weekday column.
+  We reopened settings from widget 3 and selected English.
+  While settings was open, dumpsys appwidget showed new RemoteViews for all four calendar widget IDs (3, 6, 26, 28).
+  Back returned to the same page. Widgets 3 and 6 both showed DECEMBER and SUN without a display switch.
+  Changing the first weekday, sunrise and sunset, and hide lunar from widget 3 refreshed only ID 3 each time.
+  Selecting English again kept the saved values and refreshed zero widgets.
+
+Launcher screenshots (1080 × 2520 px)
+  docs/screenshots/r4-language-before.png  Both widgets in Chinese.
+  docs/screenshots/r4-language-after.png   Both widgets in English.
+
+Build and cleanup
+  ./gradlew testDebugUnitTest assembleDebug lintDebug passed. All 43 JVM tests passed with zero skips. Lint found no issues.
+  The debug APK measured 1,086,995 bytes. The installed APK matched the local SHA-256 digest.
+    5ce7c0fd8d79ba6afc0e732dac521b74e677c36fd33d0f6458b571ef08d6d734
+  A process scan after shutdown found no running emulator, QEMU, ADB, Gradle, or Kotlin daemon.
+EOF
+git add README.md app/src/main/java/info/zhuoyin/calendarwidget/{SettingsActivity,WidgetPreferences}.kt app/src/main/res/values-zh/strings.xml app/src/main/res/values/settings.xml app/src/test/java/info/zhuoyin/calendarwidget/{SettingKindTest,SettingsActivityTest}.kt docs/build_evidence.txt docs/screenshots/r4-language-{before,after}.png && git diff --cached --check && git diff --cached --stat && git commit -m 'Refresh all placed widgets when the shared language changes' && git status --short --branch && git rev-parse HEAD" in /home/zyin/dev/calendar_widget
+ succeeded in 0ms:
+ README.md                                          |   5 [32m+++[m[31m--[m
+ .../zhuoyin/calendarwidget/SettingsActivity.kt     |  10 [32m+++++[m[31m-----[m
+ .../zhuoyin/calendarwidget/WidgetPreferences.kt    |   6 [32m++++++[m
+ app/src/main/res/values-zh/strings.xml             |   2 [32m+[m[31m-[m
+ app/src/main/res/values/settings.xml               |   2 [32m+[m[31m-[m
+ .../info/zhuoyin/calendarwidget/SettingKindTest.kt |  14 [32m+++++++++++++[m
+ .../zhuoyin/calendarwidget/SettingsActivityTest.kt |   5 [32m+++++[m
+ docs/build_evidence.txt                            |  22 [32m+++++++++++++++++++++[m
+ docs/screenshots/r4-language-after.png             | Bin [31m0[m -> [32m1118879[m bytes
+ docs/screenshots/r4-language-before.png            | Bin [31m0[m -> [32m1106831[m bytes
+ 10 files changed, 57 insertions(+), 9 deletions(-)
+[main 9157d94] Refresh all placed widgets when the shared language changes
+ 10 files changed, 57 insertions(+), 9 deletions(-)
+ create mode 100644 app/src/test/java/info/zhuoyin/calendarwidget/SettingKindTest.kt
+ create mode 100644 docs/screenshots/r4-language-after.png
+ create mode 100644 docs/screenshots/r4-language-before.png
+## main
+9157d94abd0d6fb10edb04947dddcc444e681a8c
+
+codex
+Fixed R4-01 in local `main` commit `9157d94abd0d6fb10edb04947dddcc444e681a8c`. Changing Language now immediately refreshes every placed widget.
+
+On the Android 15 `calendar_cover` emulator, changing Language from the upper widget refreshed all four calendar widget IDs. Both visible widgets changed from `十二月` to `DECEMBER` without switching displays. First-day, sunrise/sunset, and hide-lunar changes each refreshed only the edited widget. Selecting English again triggered no refresh.
+
+[Before screenshot](/home/zyin/dev/calendar_widget/docs/screenshots/r4-language-before.png) · [After screenshot](/home/zyin/dev/calendar_widget/docs/screenshots/r4-language-after.png) · [Build evidence](/home/zyin/dev/calendar_widget/docs/build_evidence.txt)
+
+`./gradlew testDebugUnitTest assembleDebug lintDebug` passed. All 43 JVM tests passed, and lint found no issues.
+
+The [debug APK](/home/zyin/dev/calendar_widget/app/build/outputs/apk/debug/app-debug.apk) is 1,086,995 bytes. Its SHA-256 matched the installed APK: `5ce7c0fd8d79ba6afc0e732dac521b74e677c36fd33d0f6458b571ef08d6d734`.
+
+The working tree is clean. The emulator, QEMU, ADB, and build daemons stopped.
+tokens used
+58,134
+Fixed R4-01 in local `main` commit `9157d94abd0d6fb10edb04947dddcc444e681a8c`. Changing Language now immediately refreshes every placed widget.
+
+On the Android 15 `calendar_cover` emulator, changing Language from the upper widget refreshed all four calendar widget IDs. Both visible widgets changed from `十二月` to `DECEMBER` without switching displays. First-day, sunrise/sunset, and hide-lunar changes each refreshed only the edited widget. Selecting English again triggered no refresh.
+
+[Before screenshot](/home/zyin/dev/calendar_widget/docs/screenshots/r4-language-before.png) · [After screenshot](/home/zyin/dev/calendar_widget/docs/screenshots/r4-language-after.png) · [Build evidence](/home/zyin/dev/calendar_widget/docs/build_evidence.txt)
+
+`./gradlew testDebugUnitTest assembleDebug lintDebug` passed. All 43 JVM tests passed, and lint found no issues.
+
+The [debug APK](/home/zyin/dev/calendar_widget/app/build/outputs/apk/debug/app-debug.apk) is 1,086,995 bytes. Its SHA-256 matched the installed APK: `5ce7c0fd8d79ba6afc0e732dac521b74e677c36fd33d0f6458b571ef08d6d734`.
+
+The working tree is clean. The emulator, QEMU, ADB, and build daemons stopped.

@@ -1,0 +1,14 @@
+Opened settings from upper widget: Week start, sun times, and lunar date settings apply to this widget.
+['language_choice', '中文'] refreshed [3, 6, 26, 28]
+before ['十二月', '十二月'] ['日', '日']
+Opened settings from upper widget: 每周起始日、日出日落和农历日期设置仅适用于此小组件。
+['language_choice', 'English'] refreshed [3, 6, 26, 28]
+after ['DECEMBER', 'DECEMBER'] ['SUN', 'SUN']
+Opened settings from upper widget: Week start, sun times, and lunar date settings apply to this widget.
+['week_choice', 'Monday'] refreshed [3]
+['hide_sun'] refreshed [3]
+['hide_lunar'] refreshed [3]
+['week_choice', 'Sunday'] refreshed [3]
+['hide_sun'] refreshed [3]
+['hide_lunar'] refreshed [3]
+['language_choice', 'English'] refreshed []

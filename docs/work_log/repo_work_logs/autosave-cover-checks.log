@@ -1,0 +1,14 @@
+installed 0d09ba2e723d6b472e93008629820ab5d67df9e3d5742baf184b9387e0292083  /data/app/~~QIir1nFQmiP4e6M_QtXzmg==/info.zhuoyin.calendarwidget-3SBrNlZQoSGygSydxtBzDw==/base.apk
+
+initial bind: no option write or widget refresh
+['week_choice', 'Sunday'] refreshed []
+['language_choice', 'English'] refreshed []
+['week_choice', 'Monday'] refreshed [3]
+['hide_sun'] refreshed [3]
+['hide_lunar'] refreshed [3]
+['language_choice', '中文'] refreshed [3]
+Back and reopen retained all four choices
+['hide_sun'] refreshed [3]
+['hide_lunar'] refreshed [3]
+['week_choice', '星期日'] refreshed [3]
+['language_choice', 'English'] refreshed [3]
