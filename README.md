@@ -13,45 +13,67 @@ Sunrise and sunset share a right-aligned row when both times fit beside the long
 
 The captures show December 5, 2026 on two emulators with a simulated New York location. Launcher3 supplied the home-screen placements. A separate Android widget host supplied the exact design sizes. This table shows earlier designs.
 
+## Project layout
+
+| Path | Contents |
+|---|---|
+| `src/android/` | Gradle project, wrapper files, and the `:app` module |
+| `src/android/app/` | Android manifest, Kotlin code in `java/`, and resources in `res/` |
+| `src/shared/java/` | Kotlin calendar, language, solar time, and agenda logic |
+| `tests/android/app/java/` | Android unit tests, including Robolectric tests |
+| `tests/shared/java/` | Unit tests for the shared logic |
+| `docker/` | Android build definition and file selection rules |
+| `docs/` | Design notes, screenshots, and [historical records](docs/work_log/README.md) |
+| `work/` | Local scripts, keys, and caches that Git ignores |
+| `build/android/` | Temporary Gradle output inside the build container |
+| `dist/android/` | APKs, lint reports, and unit test results |
+
 ## Build and install
 
-Use JDK 17 and the Android SDK command-line tools. The wrapper downloads Gradle 8.11.1. The project uses Android Gradle Plugin 8.9.2, Kotlin 2.1.20, and Android SDK 35.
+Run the commands from the repository root with Docker BuildKit and a Linux AMD64 builder.
+Docker supplies JDK 17, Android SDK 35, and Build Tools 35.0.0.
+The wrapper uses Gradle 8.11.1 with Android Gradle Plugin 8.9.2 and Kotlin 2.1.20.
+For Android Studio, open `src/android/`. Keep the local SDK path in `src/android/local.properties`.
+Docker excludes that file.
 
-On this Arch installation, select the project toolchain in your shell.
+Keep the existing `work/android/debug.keystore` for updates to an installed debug build.
+A new key cannot sign an update for an app that uses another key.
+For a new installation without a key, create one once.
 
 ```sh
-export JAVA_HOME="$HOME/Android/jdk-17"
-export ANDROID_HOME="$HOME/Android/Sdk"
-export ANDROID_USER_HOME="$PWD/.work/android"
-export GRADLE_USER_HOME="$PWD/.work/gradle"
+mkdir -p work/android
+if [ ! -e work/android/debug.keystore ]; then
+  docker run --rm --user "$(id -u):$(id -g)" \
+    -v "$PWD/work/android:/keys" --entrypoint keytool \
+    eclipse-temurin:17-jdk-jammy@sha256:8fa8154a51eb54bcc7d2579576ed1003beeb81e1efd6b9b2e2bee92d3e42ece3 \
+    -genkeypair -keystore /keys/debug.keystore -alias androiddebugkey \
+    -storepass android -keypass android -keyalg RSA -keysize 2048 \
+    -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+fi
 ```
 
-On a Mac with JDK 17 and the SDK in their usual locations, use these paths.
+Build both APKs and run the unit tests and lint for both variants.
+The local shortcut `./work/build_android.sh` runs this build on the development machine.
+A fresh clone uses the Docker command directly.
 
 ```sh
-export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
-export ANDROID_HOME="$HOME/Library/Android/sdk"
+key=work/android/debug.keystore
+docker build --builder default --platform linux/amd64 -f docker/Dockerfile \
+    --secret "id=debug_key,src=$key" \
+    --build-arg "SIGNING_FINGERPRINT=$(shasum -a 256 "$key" | cut -d' ' -f1)" \
+    --output type=local,dest=dist/android .
 ```
 
-From the project directory, install the SDK packages and build the APK. Accept the SDK licenses when prompted. The local properties file belongs to your machine.
+Docker mounts the key only for the build step. The fingerprint tells Docker when the key changes.
+Docker exports `app-debug.apk` and `app-release-unsigned.apk` to `dist/android/`.
+Sign the release APK before installation.
+See `dist/android/reports/` for HTML reports and `dist/android/test-results/` for test results in XML.
+
+For a USB debug installation, enable USB debugging and accept the prompt on the phone.
+With Android platform tools on your path, run the following command.
 
 ```sh
-export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
-sdkmanager --licenses
-sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
-printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
-./gradlew testDebugUnitTest assembleDebug lintDebug
-```
-
-The Arch build keeps its debug signing key under the project’s ignored `.work/android` directory. Android requires the same signing key for an in-place update.
-
-For a Mac USB install, enable USB debugging on the phone. Connect it to the Mac and accept the debugging prompt. Run these commands from the project directory.
-
-```sh
-adb devices
-./gradlew assembleDebug
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-./gradlew --stop
+adb install -r dist/android/app-debug.apk
 ```
 
 ## Add and configure a widget

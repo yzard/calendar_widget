@@ -1,6 +1,6 @@
 # Calendar Widget – Visual Spec
 
-iOS-like dark month widget. Reference mockup: `preview.html` / `preview.png` (Dec 2026, Sunday first, today = Sat Dec 5, medium size class). Drawables are in `drawables/` — copy them to `app/src/main/res/drawable/`.
+iOS-like dark month widget. Reference mockup: `preview.html` / `preview.png` (Dec 2026, Sunday first, today = Sat Dec 5, medium size class). Drawables are in `drawables/` — copy them to `src/android/app/res/drawable/`.
 
 ## 1. Colors
 

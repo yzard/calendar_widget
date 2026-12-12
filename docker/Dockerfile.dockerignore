@@ -1,0 +1,15 @@
+**
+!src/android/*.gradle.kts
+!src/android/gradle.properties
+!src/android/gradle/wrapper/gradle-wrapper.jar
+!src/android/gradle/wrapper/gradle-wrapper.properties
+!src/android/app/build.gradle.kts
+!src/android/app/AndroidManifest.xml
+!src/android/app/java/**
+!src/android/app/res/**
+!src/shared/java/**
+!tests/android/app/java/**
+!tests/shared/java/**
+**/*.keystore
+**/*.jks
+**/local.properties
