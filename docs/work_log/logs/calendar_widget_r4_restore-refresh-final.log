@@ -1,2 +1,0 @@
-Broadcasting: Intent { act=info.zhuoyin.calendarwidget.MIDNIGHT flg=0x400000 cmp=info.zhuoyin.calendarwidget/.MonthWidget }
-Broadcast completed: result=0
