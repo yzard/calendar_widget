@@ -1,7 +1,8 @@
 .gradle/
 .kotlin/
-build/
-.work/
+/build/
+/work/
+/dist/
 local.properties
 *.apk
 *.aab

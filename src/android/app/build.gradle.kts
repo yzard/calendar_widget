@@ -3,6 +3,8 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+layout.buildDirectory.set(rootProject.layout.projectDirectory.dir("../../build/android/app"))
+
 android {
     namespace = "info.zhuoyin.calendarwidget"
     compileSdk = 35
@@ -17,6 +19,20 @@ android {
 
     // Both widget languages must be available offline after installation.
     bundle.language.enableSplit = false
+
+    sourceSets {
+        getByName("main") {
+            manifest.srcFile("AndroidManifest.xml")
+            java.setSrcDirs(listOf("java", rootProject.file("../shared/java")))
+            res.setSrcDirs(listOf("res"))
+        }
+        getByName("test") {
+            java.setSrcDirs(listOf(
+                rootProject.file("../../tests/android/app/java"),
+                rootProject.file("../../tests/shared/java"),
+            ))
+        }
+    }
 
     testOptions.unitTests.isIncludeAndroidResources = true
 
