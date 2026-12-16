@@ -13,8 +13,9 @@ android {
         applicationId = "info.zhuoyin.calendarwidget"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        val buildNumber = providers.gradleProperty("releaseNumber").orNull
+        versionCode = buildNumber?.toInt()?.plus(1) ?: 1
+        versionName = buildNumber?.let { "1.0.$it" } ?: "1.0"
     }
 
     // Both widget languages must be available offline after installation.
