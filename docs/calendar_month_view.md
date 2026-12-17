@@ -2,6 +2,10 @@
 
 The widget can request today’s date. I found no public, stable Android or Google Calendar API that also selects Month view. The widget keeps its existing date and event intents.
 
+## How to verify a change
+
+Record the widget size, tapped cell and expected date or event. Inspect the outgoing intent, then repeat the tap after changing the receiving app’s view. Record the opened date and display mode separately so a remembered view cannot mask a wrong date.
+
 ## What happened on the Z Fold 8
 
 The tester tapped the month pane of a 4×2 widget, switched Google Calendar to Day, and returned home. On the next tap, Calendar opened the correct date in Day view. The tester saw this on both screens with commit `98f8a39`. This was the only launch behavior tested on the phone. The alternatives below received a source review.
