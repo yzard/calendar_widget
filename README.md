@@ -14,7 +14,7 @@ An offline month calendar for Android 8.0 and newer.
 
 ## Get started
 
-- [Download the latest APK](https://github.com/yzard/calendar_widget/releases/latest/download/CalendarWidget.apk) and install it.
+- [Download the latest APK](https://github.com/yzard/calendar_widget/releases/latest/download/CalendarWidget.apk) and install it. GitHub Actions verifies the original signing certificate and V2/V3 signatures, then publishes `CalendarWidget.apk.sha256` alongside the APK.
 - Long-press the home screen. Choose **Widgets → Calendar Widget**.
 - Resize down to 2×2 or stretch it wide for today’s agenda.
 

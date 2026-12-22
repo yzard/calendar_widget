@@ -1,47 +1,73 @@
 name: Release APK
 
-on: push
+on:
+  push:
+    branches: [main]
+    paths: ['src/android/**', 'src/shared/**', 'docker/**', 'build_android.sh', '.github/workflows/release.yml']
+  workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
   release:
-    if: github.event.deleted == false
+    if: github.ref == 'refs/heads/main' && !github.event.deleted
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: '17'
-          cache: gradle
-      - uses: android-actions/setup-android@v3
-        with:
-          packages: 'platforms;android-35 build-tools;35.0.0'
-      - name: Build release APK
-        working-directory: src/android
-        run: |
-          java -cp gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain \
-            -PreleaseNumber="$GITHUB_RUN_NUMBER" :app:assembleRelease
+      - name: Test, lint and build unsigned release in Docker
+        run: ./build_android.sh "$GITHUB_RUN_NUMBER"
       - name: Sign and verify APK
         env:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
           STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
-          key="$RUNNER_TEMP/release.p12"
+          set -euo pipefail
+          umask 077
+          key=$(mktemp "$RUNNER_TEMP/signing.XXXXXX")
           trap 'rm -f "$key"' EXIT
-          printf '%s' "$KEYSTORE" | base64 --decode > "$key"
+          printf '%s' "${KEYSTORE:?Missing signing key}" | base64 --decode > "$key"
+          unset KEYSTORE
           signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
-          "$signer" sign --ks "$key" --ks-pass env:STORE_PASSWORD \
-            --out CalendarWidget.apk build/android/app/outputs/apk/release/app-release-unsigned.apk
-          "$signer" verify --verbose CalendarWidget.apk
+          "$signer" sign --ks "$key" \
+            --ks-pass env:STORE_PASSWORD \
+            --v2-signing-enabled true --v3-signing-enabled true --v4-signing-enabled false \
+            --out CalendarWidget.apk build/android/release/app-release-unsigned.apk
+          unset STORE_PASSWORD
+          report=$("$signer" verify --verbose --print-certs "CalendarWidget.apk")
+          for scheme in 2 3; do
+              grep -Eq "^Verified using v$scheme scheme .*: true$" <<<"$report" || {
+                  echo "Missing APK v$scheme signature" >&2
+                  exit 1
+              }
+          done
+          grep -Fxq 'Number of signers: 1' <<<"$report"
+          expected=8438fd5d364e9dcb4b56e6b619286c480b44e917b9fb19d82c995604284abb66
+          grep -Fxq "Signer #1 certificate SHA-256 digest: $expected" <<<"$report" || {
+              echo "Unexpected release signing certificate" >&2
+              exit 1
+          }
+          metadata=$("${signer%/*}/aapt" dump badging "CalendarWidget.apk")
+          expected_code=$((1 + GITHUB_RUN_NUMBER))
+          if (( expected_code <= 6 )) || [[ "$metadata" != "package: name='info.zhuoyin.calendarwidget' versionCode='$expected_code'"* ||
+              "$metadata" == *application-debuggable* ]]; then
+              echo "Invalid APK package, version code or debug flag" >&2
+              exit 1
+          fi
+          sha256sum CalendarWidget.apk > CalendarWidget.apk.sha256
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
+          tip=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          [[ "$tip" == "$GITHUB_SHA" ]] || exit 0
+          sha256sum -c CalendarWidget.apk.sha256
           version="1.0.$GITHUB_RUN_NUMBER"
-          gh release create "v$version" CalendarWidget.apk --target "$GITHUB_SHA" \
+          tag="v$version"
+          if gh release view "$tag" >/dev/null 2>&1; then exit 0; fi
+          gh release create "$tag" CalendarWidget.apk CalendarWidget.apk.sha256 \
+            --target "$GITHUB_SHA" --latest \
             --title "Calendar Widget $version" --notes "Built from $GITHUB_SHA."
